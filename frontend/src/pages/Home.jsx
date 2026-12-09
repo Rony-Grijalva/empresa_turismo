@@ -36,7 +36,7 @@ const Home = () => {
   return (
     <>
       {/* 2. HERO SECTION - CARRUSEL DINÁMICO */}
-      <section id="inicio" className="relative h-[80vh] min-h-[600px] w-full overflow-hidden">
+      <section id="inicio" className="relative h-[75vh] sm:h-[80vh] min-h-[480px] sm:min-h-[600px] w-full overflow-hidden">
         
         {/* Imágenes de fondo dinámicas */}
         {slides.map((slide, index) => (
@@ -56,7 +56,7 @@ const Home = () => {
         
         <div className="relative z-10 flex flex-col justify-between items-center w-full h-full pt-8 pb-16 px-4">
           {/* Etiqueta en la parte superior */}
-          <span className="inline-block py-2 px-6 rounded-full bg-white/10 backdrop-blur-md text-white text-sm md:text-base font-semibold tracking-wider border border-white/20 shadow-lg mt-8 sm:mt-4">
+          <span className="inline-block py-2 px-4 sm:px-6 rounded-full bg-white/10 backdrop-blur-md text-white text-xs sm:text-sm md:text-base text-center font-semibold tracking-wider border border-white/20 shadow-lg mt-8 sm:mt-4">
             TRANSPORTE SEGURO Y CONFIABLE
           </span>
           
@@ -100,9 +100,9 @@ const Home = () => {
       </section>
 
       {/* 3. GRID DE SERVICIOS (Resumen) */}
-      <section id="servicios" className="py-20 bg-gray-50">
+      <section id="servicios" className="py-12 sm:py-20 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 sm:mb-16">
             <h2 className="text-3xl font-serif font-extrabold text-blue-950 mb-4">Nuestros Servicios</h2>
             <div className="w-24 h-1 bg-orange-500 mx-auto rounded-full mb-6"></div>
           </div>
@@ -112,7 +112,7 @@ const Home = () => {
               <div className="h-48 overflow-hidden">
                 <img src="/trans_turistico.jpg" alt="Transporte Turístico" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
               </div>
-              <div className="p-8">
+              <div className="p-6 sm:p-8">
                 <h3 className="text-xl font-bold text-gray-900 mb-3">Transporte Turístico</h3>
                 <p className="text-gray-600 mb-6 line-clamp-3">Traslados cómodos a centros arqueológicos, museos y playas.</p>
                 <Link to="/servicios" className="text-orange-500 font-bold hover:text-orange-600 flex items-center group-hover:translate-x-1 transition-transform">
@@ -126,7 +126,7 @@ const Home = () => {
               <div className="h-48 overflow-hidden">
                 <img src="/trans_personal.png" alt="Transporte de Personal" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
               </div>
-              <div className="p-8">
+              <div className="p-6 sm:p-8">
                 <h3 className="text-xl font-bold text-gray-900 mb-3">Transporte de Personal</h3>
                 <p className="text-gray-600 mb-6 line-clamp-3">Movilidad segura y puntual para los colaboradores de su empresa con rutas corporativas.</p>
                 <Link to="/servicios" className="text-orange-500 font-bold hover:text-orange-600 flex items-center group-hover:translate-x-1 transition-transform">
@@ -140,7 +140,7 @@ const Home = () => {
               <div className="h-48 overflow-hidden">
                 <img src="/transp_aer.jpg" alt="Traslados al Aeropuerto" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
               </div>
-              <div className="p-8">
+              <div className="p-6 sm:p-8">
                 <h3 className="text-xl font-bold text-gray-900 mb-3">Traslados al Aeropuerto</h3>
                 <p className="text-gray-600 mb-6 line-clamp-3">Servicio exclusivo, rápido y seguro para sus viajes de negocios o familiares.</p>
                 <Link to="/servicios" className="text-orange-500 font-bold hover:text-orange-600 flex items-center group-hover:translate-x-1 transition-transform">
@@ -153,7 +153,7 @@ const Home = () => {
       </section>
 
       {/* 4. NUESTROS CLIENTES (Confianza) */}
-      <section className="py-20 bg-gray-50 border-t border-b border-gray-100">
+      <section className="py-12 sm:py-20 bg-gray-50 border-t border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
           <div className="text-center mb-12">
             <span className="text-orange-500 font-bold uppercase tracking-wider text-sm mb-2 block">Confían en Nosotros</span>
@@ -161,7 +161,7 @@ const Home = () => {
             <p className="text-gray-500 max-w-2xl mx-auto">Empresas e instituciones que respaldan la calidad, puntualidad y seguridad de nuestros servicios de transporte a nivel nacional.</p>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 items-center justify-items-center">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 items-center justify-items-center">
             {/* Cliente 1 */}
             <div className="w-full h-28 bg-white rounded-xl flex items-center justify-center p-4 shadow-sm hover:shadow-md transition-shadow duration-300 border border-gray-100">
               <img src="/cl_onpe.png" alt="ONPE" className="object-contain h-16 grayscale hover:grayscale-0 transition-all duration-300" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
@@ -183,9 +183,9 @@ const Home = () => {
       </section>
 
       {/* 5. SECCIÓN NUESTRA FLOTA (Resumen) */}
-      <section id="flota" className="py-20 bg-white">
+      <section id="flota" className="py-12 sm:py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex flex-col lg:flex-row items-center gap-16">
+          <div className="flex flex-col lg:flex-row items-center gap-8 lg:gap-16">
             <div className="w-full lg:w-1/2 relative rounded-2xl overflow-hidden shadow-2xl">
                 <img src={imgFlotaHome} alt="Flota" className="w-full h-auto object-cover rounded-2xl shadow-2xl transition-transform hover:scale-[1.02]" />
             </div>

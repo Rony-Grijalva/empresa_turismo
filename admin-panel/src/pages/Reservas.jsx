@@ -370,7 +370,7 @@ const Reservas = () => {
   ];
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Gestión de Reservas</h1>
@@ -442,7 +442,7 @@ const Reservas = () => {
           {(selectedItem.estado_reserva === 'CONFIRMADA' || selectedItem.estado_reserva === 'EN_CURSO') && (
             <div className="mt-6 border-t pt-4">
               <h3 className="text-sm font-semibold text-slate-800 mb-3">Gestión Rápida de Estado</h3>
-              <div className="flex gap-3">
+              <div className="flex flex-col sm:flex-row gap-3">
                 {selectedItem.estado_reserva === 'CONFIRMADA' && (
                   <button
                     onClick={() => handleQuickAction('EN_CURSO')}
@@ -478,7 +478,7 @@ const Reservas = () => {
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Nombre del Cliente</label>
               <input type="text" {...register('cliente_nombre', { required: 'Requerido' })} className="w-full px-3 py-2 border rounded-md" />
@@ -495,7 +495,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Servicio</label>
               <select {...register('servicio_id', { required: 'Requerido' })} className="w-full px-3 py-2 border rounded-md">
@@ -505,7 +505,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Fecha/Hora Inicio</label>
               <input type="datetime-local" step="60" {...register('fecha_hora_inicio', { required: 'Requerido' })} className="w-full px-3 py-2 border rounded-md" />
@@ -520,7 +520,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Punto de Recojo</label>
               <input {...register('origen', { required: 'Requerido' })} className="w-full px-3 py-2 border rounded-md" />
@@ -531,7 +531,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
              <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Vehículo Asignado</label>
               <select {...register('vehiculo_id')} className="w-full px-3 py-2 border rounded-md">
@@ -548,7 +548,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Estado</label>
               <select {...register('estado_reserva')} className="w-full px-3 py-2 border rounded-md">
@@ -578,7 +578,7 @@ const Reservas = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Estado Pago</label>
               <select {...register('estado_pago')} className="w-full px-3 py-2 border rounded-md">

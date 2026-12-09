@@ -40,7 +40,7 @@ const Flota = () => {
 
   if (vehiculoSeleccionado) {
     return (
-      <div className="py-20 px-4 max-w-7xl mx-auto min-h-[80vh] animate-fadeIn">
+      <div className="py-10 sm:py-20 px-4 max-w-7xl mx-auto min-h-[80vh] animate-fadeIn">
         <button 
           onClick={() => setVehiculoSeleccionado(null)}
           className="mb-8 inline-flex items-center text-blue-800 font-bold hover:text-blue-600 transition-colors bg-blue-50 hover:bg-blue-100 px-5 py-2.5 rounded-lg shadow-sm"
@@ -53,17 +53,17 @@ const Flota = () => {
             <img 
               src={vehiculoSeleccionado.imagen} 
               alt={vehiculoSeleccionado.nombre} 
-              className="w-full h-full min-h-[400px] object-cover hover:scale-105 transition-transform duration-500" 
+              className="w-full h-full min-h-[240px] sm:min-h-[320px] md:min-h-[400px] object-cover hover:scale-105 transition-transform duration-500" 
               onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}
             />
           </div>
-          <div className="md:w-1/2 p-10 lg:p-16 flex flex-col justify-center">
-            <h2 className="text-4xl font-extrabold text-gray-900 mb-4">{vehiculoSeleccionado.nombre}</h2>
+          <div className="md:w-1/2 p-6 sm:p-10 lg:p-16 flex flex-col justify-center">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-gray-900 mb-4">{vehiculoSeleccionado.nombre}</h2>
             <div className="inline-block bg-amber-100 text-amber-800 font-bold px-4 py-1.5 rounded-full mb-6 w-max">
               👥 {vehiculoSeleccionado.capacidad}
             </div>
             
-            <p className="text-lg text-gray-600 mb-8 leading-relaxed">
+            <p className="text-base sm:text-lg text-gray-600 mb-8 leading-relaxed">
               {vehiculoSeleccionado.descripcion}
             </p>
 
@@ -85,20 +85,20 @@ const Flota = () => {
   }
 
   return (
-    <div className="py-20 px-4 max-w-7xl mx-auto min-h-[80vh] animate-fadeIn">
-      <h1 className="text-4xl md:text-5xl font-extrabold text-blue-950 mb-4 text-center">Nuestra Flota Moderna</h1>
-      <p className="text-center text-gray-600 mb-16 max-w-2xl mx-auto text-lg">
+    <div className="py-10 sm:py-20 px-4 max-w-7xl mx-auto min-h-[80vh] animate-fadeIn">
+      <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-blue-950 mb-4 text-center">Nuestra Flota Moderna</h1>
+      <p className="text-center text-gray-600 mb-10 sm:mb-16 max-w-2xl mx-auto text-base sm:text-lg">
         Contamos con unidades de reciente modelo, estrictos mantenimientos y comodidades premium para asegurar un viaje placentero y seguro.
       </p>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8">
         {flotaData.map((vehiculo) => (
           <div 
             key={vehiculo.id}
             onClick={() => setVehiculoSeleccionado(vehiculo)}
-            className="bg-white rounded-2xl shadow-lg hover:shadow-2xl overflow-hidden border border-gray-100 cursor-pointer transform transition-all duration-300 hover:-translate-y-2 hover:scale-105 group flex flex-col"
+            className="bg-white rounded-2xl shadow-lg hover:shadow-2xl overflow-hidden border border-gray-100 cursor-pointer transform transition-all duration-300 hover:-translate-y-2 md:hover:scale-105 group flex flex-col"
           >
-            <div className="h-64 bg-slate-50 relative overflow-hidden flex items-center justify-center">
+            <div className="h-52 sm:h-64 bg-slate-50 relative overflow-hidden flex items-center justify-center">
                <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10"></div>
                <img 
                  src={vehiculo.imagen} 

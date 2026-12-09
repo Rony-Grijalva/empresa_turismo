@@ -34,16 +34,16 @@ const Contacto = () => {
   };
 
   return (
-    <div className="py-20 px-4 max-w-7xl mx-auto">
-      <h1 className="text-4xl font-extrabold text-blue-900 mb-4 text-center">Contáctanos</h1>
-      <p className="text-center text-gray-600 mb-12 max-w-2xl mx-auto">
+    <div className="py-10 sm:py-20 px-4 max-w-7xl mx-auto">
+      <h1 className="text-3xl sm:text-4xl font-extrabold text-blue-900 mb-4 text-center">Contáctanos</h1>
+      <p className="text-center text-gray-600 mb-8 sm:mb-12 max-w-2xl mx-auto">
         ¿Tienes dudas o necesitas un servicio personalizado? Estamos aquí para ayudarte. Escríbenos y te responderemos a la brevedad.
       </p>
 
-      <div className="grid md:grid-cols-2 gap-12">
+      <div className="grid md:grid-cols-2 gap-6 md:gap-12">
         {/* Información de contacto */}
-        <div className="bg-white p-8 rounded-2xl shadow-lg border border-gray-100">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6">Información Directa</h2>
+        <div className="bg-white p-5 sm:p-8 rounded-2xl shadow-lg border border-gray-100">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6">Información Directa</h2>
           <div className="space-y-6">
             <div className="flex items-start">
               <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 mr-4 flex-shrink-0">📍</div>
@@ -63,7 +63,7 @@ const Contacto = () => {
               <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 mr-4 flex-shrink-0">✉️</div>
               <div>
                 <h4 className="font-bold text-gray-900">Correo Electrónico</h4>
-                <p className="text-gray-600"><a href="mailto:multiserviciosgrijalva22@gmail.com" className="hover:text-blue-600">multiserviciosgrijalva22@gmail.com</a></p>
+                <p className="text-gray-600 break-all"><a href="mailto:multiserviciosgrijalva22@gmail.com" className="hover:text-blue-600">multiserviciosgrijalva22@gmail.com</a></p>
               </div>
             </div>
           </div>
@@ -80,8 +80,8 @@ const Contacto = () => {
         </div>
 
         {/* Formulario */}
-        <div className="bg-white p-8 rounded-2xl shadow-lg border border-gray-100">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6">Envíanos un mensaje</h2>
+        <div className="bg-white p-5 sm:p-8 rounded-2xl shadow-lg border border-gray-100">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6">Envíanos un mensaje</h2>
           
           {status === 'success' && (
             <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4">

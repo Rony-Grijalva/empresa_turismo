@@ -98,8 +98,8 @@ const Reservas = () => {
 
   if (success) {
     return (
-      <div className="py-20 px-4 bg-blue-900 min-h-[80vh] flex items-center justify-center">
-        <div className="bg-white p-8 md:p-12 rounded-2xl shadow-2xl max-w-xl w-full text-center">
+      <div className="py-10 sm:py-20 px-4 bg-blue-900 min-h-[80vh] flex items-center justify-center">
+        <div className="bg-white p-6 sm:p-8 md:p-12 rounded-2xl shadow-2xl max-w-xl w-full text-center">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <span className="text-4xl text-green-500">✓</span>
           </div>
@@ -109,7 +109,7 @@ const Reservas = () => {
           {codigoReserva && (
             <div className="bg-amber-50 border-2 border-dashed border-amber-400 rounded-xl p-5 mb-8">
               <p className="text-sm text-gray-600 mb-1">Tu código de seguimiento es:</p>
-              <p className="text-3xl font-extrabold tracking-widest text-amber-600">{codigoReserva}</p>
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-wider sm:tracking-widest text-amber-600 break-all">{codigoReserva}</p>
               <p className="text-xs text-gray-500 mt-2">Guárdalo para consultar el estado de tu reserva en la sección <span className="font-semibold">Seguimiento</span>.</p>
             </div>
           )}
@@ -123,9 +123,9 @@ const Reservas = () => {
   }
 
   return (
-    <div className="py-20 px-4 bg-blue-900 min-h-screen flex items-center justify-center">
-      <div className="bg-white p-8 md:p-12 rounded-2xl shadow-2xl max-w-2xl w-full my-8">
-        <h1 className="text-3xl font-extrabold text-gray-900 mb-2">Programa tu Servicio</h1>
+    <div className="py-8 sm:py-20 px-3 sm:px-4 bg-blue-900 min-h-screen flex items-center justify-center">
+      <div className="bg-white p-5 sm:p-8 md:p-12 rounded-2xl shadow-2xl max-w-2xl w-full my-4 sm:my-8">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Programa tu Servicio</h1>
         <p className="text-gray-600 mb-8">Déjanos tus datos y te cotizaremos a la brevedad.</p>
         
         {error && (
@@ -135,7 +135,7 @@ const Reservas = () => {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nombre Completo</label>
               <input type="text" name="nombre" value={formData.nombre} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
@@ -146,7 +146,7 @@ const Reservas = () => {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono / WhatsApp</label>
-              <input type="text" name="telefono" value={formData.telefono} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
+              <input type="tel" inputMode="tel" name="telefono" value={formData.telefono} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
             </div>
           </div>
 
@@ -160,7 +160,7 @@ const Reservas = () => {
             </select>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Punto de Recojo (Origen)</label>
               <input type="text" name="origen" value={formData.origen} onChange={handleChange} placeholder="Ej. Aeropuerto Jorge Chávez" className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
@@ -171,7 +171,7 @@ const Reservas = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Fecha/Hora Inicio</label>
               <input type="datetime-local" step="60" name="fecha_hora_inicio" value={formData.fecha_hora_inicio} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />

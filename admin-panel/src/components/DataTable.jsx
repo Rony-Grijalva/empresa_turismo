@@ -22,10 +22,10 @@ const DataTable = ({
           <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
             <tr>
               {columns.map((col, idx) => (
-                <th key={idx} className="px-6 py-4 whitespace-nowrap">{col.header}</th>
+                <th key={idx} className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">{col.header}</th>
               ))}
               {(onView || onEdit || onDelete || customActions) && (
-                <th className="px-6 py-4 text-right">Acciones</th>
+                <th className="px-3 sm:px-6 py-3 sm:py-4 text-right">Acciones</th>
               )}
             </tr>
           </thead>
@@ -34,12 +34,13 @@ const DataTable = ({
               data.map((row, rowIndex) => (
                 <tr key={row.id || rowIndex} className="hover:bg-slate-50 transition-colors">
                   {columns.map((col, colIndex) => (
-                    <td key={colIndex} className="px-6 py-4 text-slate-700 whitespace-nowrap">
+                    <td key={colIndex} className="px-3 sm:px-6 py-3 sm:py-4 text-slate-700 whitespace-nowrap">
                       {col.render ? col.render(row) : row[col.accessor]}
                     </td>
                   ))}
                   {(onView || onEdit || onDelete || customActions) && (
-                    <td className="px-6 py-4 text-right flex justify-end gap-2">
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right">
+                      <div className="flex justify-end gap-2">
                       {customActions && customActions(row)}
                       
                       {onView && (
@@ -70,6 +71,7 @@ const DataTable = ({
                           <Trash2 size={16} />
                         </button>
                       )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -87,8 +89,8 @@ const DataTable = ({
 
       {/* Pagination Controls */}
       {pagination && totalPages > 1 && (
-        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between">
-          <div className="text-sm text-slate-600">
+        <div className="px-4 sm:px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-sm text-slate-600 text-center sm:text-left">
             Mostrando página <span className="font-medium">{currentPage}</span> de <span className="font-medium">{totalPages}</span>
             {' '}({pagination.totalItems} registros en total)
           </div>

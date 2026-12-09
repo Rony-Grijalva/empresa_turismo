@@ -5,11 +5,11 @@ const DetailModal = ({ isOpen, onClose, title, data, fields, children, footerAct
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h2 className="text-xl font-semibold text-slate-800">{title}</h2>
+          <h2 className="text-lg sm:text-xl font-semibold text-slate-800 break-words min-w-0">{title}</h2>
           <button 
             onClick={onClose}
             className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
@@ -19,7 +19,7 @@ const DetailModal = ({ isOpen, onClose, title, data, fields, children, footerAct
         </div>
         
         {/* Body */}
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           <dl className="space-y-4">
             {fields.map((field, idx) => (
               <div key={idx} className={`${field.fullWidth ? 'col-span-2' : ''}`}>
@@ -38,7 +38,7 @@ const DetailModal = ({ isOpen, onClose, title, data, fields, children, footerAct
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 flex justify-between items-center">
+        <div className="px-4 sm:px-6 py-4 border-t border-slate-100 flex flex-wrap justify-between items-center gap-3">
           <div>
             {footerAction}
           </div>

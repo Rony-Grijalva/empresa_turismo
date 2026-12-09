@@ -79,9 +79,9 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-6 lg:p-8">
         <h1 className="text-3xl font-bold text-slate-900 mb-8">Cargando Dashboard...</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-8">
           {[1, 2, 3, 4].map((item) => (
             <div key={item} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
               <div className="w-12 h-12 bg-slate-100 rounded-lg mb-4 animate-pulse"></div>
@@ -95,23 +95,23 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Dashboard General</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Dashboard General</h1>
           <p className="text-slate-500 mt-1">Métricas y rendimiento operativo del mes actual</p>
         </div>
         <button
           onClick={handleExport}
           disabled={exporting}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 shadow-sm"
+          className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 shadow-sm"
         >
           <Download size={20} />
           <span>{exporting ? 'Generando...' : 'Exportar Reservas del Mes'}</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-8">
         
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
           <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-lg mb-4 flex items-center justify-center">
@@ -147,12 +147,12 @@ const Dashboard = () => {
 
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 mb-8">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 sm:p-8 mb-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <h3 className="text-lg font-semibold text-slate-800">
             Tendencia de Reservas - {months.find(m => m.value === parseInt(selectedMonth))?.label} {selectedYear}
           </h3>
-          <div className="flex gap-4">
+          <div className="flex gap-2 sm:gap-4 w-full md:w-auto">
             <select 
               value={selectedMonth} 
               onChange={(e) => setSelectedMonth(e.target.value)}
@@ -173,7 +173,7 @@ const Dashboard = () => {
             </select>
           </div>
         </div>
-        <div className="h-80 w-full">
+        <div className="h-64 sm:h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
               <Line type="monotone" dataKey="reservas" stroke="#2563eb" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />

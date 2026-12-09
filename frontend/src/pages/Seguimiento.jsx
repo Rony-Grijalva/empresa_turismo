@@ -45,9 +45,9 @@ const Seguimiento = () => {
   };
 
   return (
-    <div className="py-20 px-4 bg-blue-900 min-h-screen flex items-center justify-center">
-      <div className="bg-white p-8 md:p-12 rounded-2xl shadow-2xl max-w-2xl w-full my-8">
-        <h1 className="text-3xl font-extrabold text-gray-900 mb-2">Seguimiento de Reserva</h1>
+    <div className="py-8 sm:py-20 px-3 sm:px-4 bg-blue-900 min-h-screen flex items-center justify-center">
+      <div className="bg-white p-5 sm:p-8 md:p-12 rounded-2xl shadow-2xl max-w-2xl w-full my-4 sm:my-8">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Seguimiento de Reserva</h1>
         <p className="text-gray-600 mb-8">Ingresa el código que recibiste al registrar tu servicio para consultar su estado.</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 mb-6">
@@ -75,13 +75,13 @@ const Seguimiento = () => {
         )}
 
         {reserva && (
-          <div className="border border-gray-200 rounded-xl p-6 mt-2">
-            <div className="flex items-center justify-between mb-6">
+          <div className="border border-gray-200 rounded-xl p-4 sm:p-6 mt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
                 <p className="text-sm text-gray-500">Código de reserva</p>
-                <p className="text-2xl font-extrabold tracking-widest text-gray-900">{reserva.codigo_reserva}</p>
+                <p className="text-xl sm:text-2xl font-extrabold tracking-wider sm:tracking-widest text-gray-900 break-all">{reserva.codigo_reserva}</p>
               </div>
-              <span className={`px-4 py-2 rounded-full border text-sm font-bold ${estadoInfo.color}`}>
+              <span className={`self-start sm:self-auto px-4 py-2 rounded-full border text-sm font-bold ${estadoInfo.color}`}>
                 {estadoInfo.label}
               </span>
             </div>
