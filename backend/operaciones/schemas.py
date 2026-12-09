@@ -79,14 +79,40 @@ class ReservaOutSchema(ModelSchema):
     def resolve_conductor_nombre(obj):
         return obj.conductor.nombre if obj.conductor else None
 
-class ReservaAdminUpdateSchema(Schema):
-    tarifa_final: Decimal
-    vehiculo_id: Optional[UUID] = None
-    conductor_id: Optional[UUID] = None
+class ReservaSeguimientoSchema(Schema):
+    """Datos que ve el público al consultar por código (CU-06).
+
+    No incluye correo, teléfono ni tarifa: cualquiera que adivine un código
+    podría verlos.
+    """
+    codigo_reserva: str
     estado_reserva: str
-    estado_pago: Optional[str] = None
-    metodo_pago_registro: Optional[str] = None
-    kilometraje_final: Optional[int] = None
+    cliente_nombre: Optional[str] = None
+    servicio_nombre: Optional[str] = None
+    origen: str
+    destino: str
+    fecha_hora_inicio: datetime
+    fecha_hora_fin: datetime
+    cantidad_pasajeros: int
+    vehiculo_nombre: Optional[str] = None
+    conductor_nombre: Optional[str] = None
+
+    @staticmethod
+    def resolve_cliente_nombre(obj):
+        # Solo el primer nombre, para confirmar que es su reserva sin exponer el nombre completo.
+        return (obj.cliente_nombre or "").split(" ")[0] or None
+
+    @staticmethod
+    def resolve_servicio_nombre(obj):
+        return obj.servicio.nombre if obj.servicio else None
+
+    @staticmethod
+    def resolve_vehiculo_nombre(obj):
+        return f"{obj.vehiculo.marca} {obj.vehiculo.modelo}" if obj.vehiculo else None
+
+    @staticmethod
+    def resolve_conductor_nombre(obj):
+        return obj.conductor.nombre if obj.conductor else None
 
 class ReservaEstadoUpdateSchema(Schema):
     estado_reserva: str
@@ -117,6 +143,7 @@ class ReservaInSchema(Schema):
     estado_pago: Optional[str] = None
     metodo_pago_registro: Optional[str] = None
     notas: Optional[str] = None
+    kilometraje_final: Optional[int] = None
 
 
 
@@ -179,8 +206,8 @@ class MantenimientoInSchema(Schema):
     descripcion: str
 
 class ReservaFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q='codigo_reserva__icontains')
-    estado: Optional[str] = None
+    q: Optional[str] = Field(None, q=['codigo_reserva__icontains', 'cliente_nombre__icontains', 'cliente_correo__icontains'])
+    estado: Optional[str] = Field(None, q='estado_reserva')
 
 class ServicioOutSchema(ModelSchema):
     class Meta:
@@ -205,6 +232,7 @@ class MensajeLeidoUpdateSchema(Schema):
     leido: bool
 
 class AsignarRutaSchema(Schema):
+    reserva_id: UUID
     vehiculo_id: Optional[UUID] = None
     conductor_id: Optional[UUID] = None
 

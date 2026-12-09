@@ -3,6 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import api from '../services/api';
 
+export function mensajeLogin(err) {
+  const status = err?.response?.status;
+  const url = err?.config?.url || '';
+  if (status === 401 && url.includes('token/pair')) return 'Correo o contraseña incorrectos.';
+  if (status === 401) return 'Tu usuario no tiene permisos de administrador.';
+  if (!err?.response) return 'No hay conexión con el servidor. Verifica tu internet o intenta en unos minutos.';
+  if (status >= 500) return 'El servidor tuvo un problema. Intenta nuevamente en unos minutos.';
+  return 'No se pudo iniciar sesión. Intenta nuevamente.';
+}
+
 const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -17,19 +27,20 @@ const Login = () => {
 
     try {
       // Usando el endpoint por defecto de django-ninja-jwt (NinjaExtraAPI)
-      const response = await api.post('token/pair', {
-        email: email,
-        password: password,
+      const response = await api.post('token/pair', { email: email.trim(), password }, { sinRedireccion: true });
+      const token = response.data.access;
+
+      // Comprobar que la cuenta tenga rol de administrador antes de entrar
+      await api.get('/admin/dashboard/stats/', {
+        headers: { Authorization: `Bearer ${token}` },
+        sinRedireccion: true,
       });
 
-      const token = response.data.access;
       localStorage.setItem('accessToken', token);
-      
-      // Redirigir al dashboard
       navigate('/');
     } catch (err) {
       console.error("Error de login:", err);
-      setError('Credenciales incorrectas o problemas de conexión.');
+      setError(mensajeLogin(err));
     } finally {
       setLoading(false);
     }

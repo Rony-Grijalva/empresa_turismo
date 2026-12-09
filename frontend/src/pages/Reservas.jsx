@@ -1,20 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import { validarReserva, ahoraParaInput, limpiarTelefono } from '../utils/validacion';
+
+const FORM_VACIO = {
+  nombre: '',
+  correo: '',
+  telefono: '',
+  fecha_hora_inicio: '',
+  fecha_hora_fin: '',
+  cantidad_pasajeros: 1,
+  origen: '',
+  destino: '',
+  servicio_id: '',
+  notas: ''
+};
 
 const Reservas = () => {
   const [servicios, setServicios] = useState([]);
-  const [formData, setFormData] = useState({
-    nombre: '',
-    correo: '',
-    telefono: '',
-    fecha_hora_inicio: '',
-    fecha_hora_fin: '',
-    cantidad_pasajeros: 1,
-    origen: '',
-    destino: '',
-    servicio_id: '',
-    notas: ''
-  });
+  const [formData, setFormData] = useState(FORM_VACIO);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +29,6 @@ const Reservas = () => {
     const fetchServicios = async () => {
       try {
         const response = await api.get('servicios');
-        console.log('Respuesta cruda de API (Servicios):', response.data);
         
         if (response.data && response.data.results) {
           setServicios(response.data.results);
@@ -38,6 +40,7 @@ const Reservas = () => {
         }
       } catch (err) {
         console.error('Error exacto cargando servicios:', err.response?.data || err.message || err);
+        setError('No se pudieron cargar los servicios. Recarga la página en unos momentos.');
       }
     };
     fetchServicios();
@@ -49,15 +52,21 @@ const Reservas = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setError('');
+    const errorLocal = validarReserva(formData);
+    if (errorLocal) {
+      setError(errorLocal);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setLoading(true);
     
     try {
       const payload = {
         ...formData,
         cliente_nombre: formData.nombre,
         cliente_correo: formData.correo,
-        cliente_telefono: formData.telefono,
+        cliente_telefono: limpiarTelefono(formData.telefono),
         servicio_id: formData.servicio_id,
         fecha_hora_inicio: new Date(formData.fecha_hora_inicio).toISOString(),
         fecha_hora_fin: new Date(formData.fecha_hora_fin).toISOString(),
@@ -86,8 +95,8 @@ const Reservas = () => {
         } else {
           errorMsg = JSON.stringify(detail);
         }
-      } else if (err.message) {
-        errorMsg = err.message;
+      } else if (!err.response) {
+        errorMsg = 'No hay conexión con el servidor. Verifica tu internet e intenta nuevamente.';
       }
       
       setError(errorMsg);
@@ -114,7 +123,7 @@ const Reservas = () => {
             </div>
           )}
 
-          <button onClick={() => { setSuccess(false); setAcepta(false); setCodigoReserva(''); }} className="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition">
+          <button onClick={() => { setSuccess(false); setAcepta(false); setCodigoReserva(''); setFormData(FORM_VACIO); }} className="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition">
             Volver
           </button>
         </div>
@@ -146,7 +155,7 @@ const Reservas = () => {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono / WhatsApp</label>
-              <input type="tel" inputMode="tel" name="telefono" value={formData.telefono} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
+              <input type="tel" inputMode="tel" placeholder="987654321" maxLength={15} name="telefono" value={formData.telefono} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
             </div>
           </div>
 
@@ -174,17 +183,17 @@ const Reservas = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Fecha/Hora Inicio</label>
-              <input type="datetime-local" step="60" name="fecha_hora_inicio" value={formData.fecha_hora_inicio} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
+              <input type="datetime-local" step="60" min={ahoraParaInput()} name="fecha_hora_inicio" value={formData.fecha_hora_inicio} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Fecha/Hora Fin</label>
-              <input type="datetime-local" step="60" name="fecha_hora_fin" value={formData.fecha_hora_fin} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
+              <input type="datetime-local" step="60" min={formData.fecha_hora_inicio || ahoraParaInput()} name="fecha_hora_fin" value={formData.fecha_hora_fin} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Pasajeros</label>
-              <input type="number" min="1" name="cantidad_pasajeros" value={formData.cantidad_pasajeros} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
+              <input type="number" min="1" max="100" name="cantidad_pasajeros" value={formData.cantidad_pasajeros} onChange={handleChange} className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none" required />
             </div>
           </div>
 

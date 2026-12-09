@@ -2,14 +2,13 @@ from ninja import Router
 from ninja.errors import HttpError
 from django.shortcuts import get_object_or_404
 from django.http import Http404
-from datetime import date
-import uuid
 import threading
 from uuid import UUID
 
 from operaciones.correo import enviar_correo
 from operaciones.models import Reserva, Servicio, Vehiculo, Conductor, MensajeContacto
-from operaciones.schemas import ReservaCreateSchema, ReservaOutSchema, ReservaAdminUpdateSchema, Schema, ModelSchema, MensajeContactoIn
+from operaciones import reglas
+from operaciones.schemas import ReservaCreateSchema, ReservaOutSchema, ReservaSeguimientoSchema, Schema, ModelSchema, MensajeContactoIn
 
 class ServicioOutSchema(ModelSchema):
     class Meta:
@@ -33,39 +32,34 @@ def crear_reserva(request, payload: ReservaCreateSchema):
     """
     # Tarifa referencial pasa a tarifa final temporalmente
     
-    servicio = get_object_or_404(Servicio, id=payload.servicio_id)
+    servicio = Servicio.objects.filter(id=payload.servicio_id, activo=True).first()
+    if not servicio:
+        raise HttpError(400, "El servicio seleccionado no existe o no está disponible.")
 
-    # Generar código único de seguimiento con formato MG-AAAA-NNNN (RF-04).
-    # Se calcula desde el máximo correlativo existente INCLUYENDO las reservas con
-    # borrado lógico (all_objects), porque la restricción UNIQUE de codigo_reserva
-    # es a nivel de base de datos: reutilizar el número de una reserva eliminada
-    # lógicamente provocaría un error de clave duplicada.
-    anio = date.today().year
-    prefijo = f"MG-{anio}-"
-    correlativos = []
-    for c in Reserva.all_objects.filter(codigo_reserva__startswith=prefijo).values_list('codigo_reserva', flat=True):
-        try:
-            correlativos.append(int(c.rsplit('-', 1)[1]))
-        except (ValueError, IndexError):
-            pass
-    siguiente = (max(correlativos) + 1) if correlativos else 1
-    codigo = f"{prefijo}{siguiente:04d}"
+    # Validaciones del lado del servidor (CU-03): no basta con las del navegador.
+    nombre = reglas.texto_requerido(payload.cliente_nombre, "nombre", 200)
+    correo = reglas.validar_correo(payload.cliente_correo)
+    telefono = reglas.normalizar_telefono(payload.cliente_telefono)
+    inicio, fin = reglas.validar_fechas(payload.fecha_hora_inicio, payload.fecha_hora_fin)
+    origen, destino = reglas.validar_ruta(payload.origen, payload.destino)
+    pasajeros = reglas.validar_pasajeros(payload.cantidad_pasajeros)
+    notas = (payload.notas or "").strip()[:2000] or None
 
-    reserva = Reserva.objects.create(
-        codigo_reserva=codigo,
+    # Código MG-AAAA-NNNN correlativo, con reintentos si hay colisión (RF-04 / CU-05).
+    reserva = reglas.crear_con_codigo(
         cliente=None,  # No vinculamos usuario auth
-        cliente_nombre=payload.cliente_nombre,
-        cliente_correo=payload.cliente_correo,
-        cliente_telefono=payload.cliente_telefono,
+        cliente_nombre=nombre,
+        cliente_correo=correo,
+        cliente_telefono=telefono,
         servicio=servicio,
-        fecha_hora_inicio=payload.fecha_hora_inicio,
-        fecha_hora_fin=payload.fecha_hora_fin,
-        cantidad_pasajeros=payload.cantidad_pasajeros,
-        origen=payload.origen,
-        destino=payload.destino,
+        fecha_hora_inicio=inicio,
+        fecha_hora_fin=fin,
+        cantidad_pasajeros=pasajeros,
+        origen=origen,
+        destino=destino,
         tarifa_final=servicio.tarifa_referencial,
         estado_reserva=Reserva.EstadoReserva.PENDIENTE,
-        notas=payload.notas
+        notas=notas,
     )
 
     # RF-05: Enviar el correo de confirmación en SEGUNDO PLANO (hilo aparte).
@@ -96,7 +90,7 @@ def _enviar_correo_confirmacion(reserva, servicio):
         ),
     )
 
-@router.get("/reservas/seguimiento/{codigo}", response={200: ReservaOutSchema, 404: dict})
+@router.get("/reservas/seguimiento/{codigo}", response={200: ReservaSeguimientoSchema, 404: dict})
 def seguimiento_reserva(request, codigo: str):
     """
     RF-08: Consulta pública del estado de una reserva mediante su código de
@@ -110,85 +104,16 @@ def seguimiento_reserva(request, codigo: str):
         return 404, {"detail": "No se encontró ninguna reserva con ese código."}
     return 200, reserva
 
-@router.put("/reservas/{reserva_id}/admin", response={200: ReservaOutSchema})
-def admin_actualizar_reserva(request, reserva_id: UUID, payload: ReservaAdminUpdateSchema):
-    """
-    Endpoint para el administrador. Permite cerrar la tarifa final,
-    asignar recursos y confirmar la reserva.
-    Aplica regla: Un vehículo/conductor no puede estar en dos reservas el mismo día.
-    """
-    # idealmente: if not request.user.is_staff: raise HttpError(403, "Forbidden")
-    
-    reserva = get_object_or_404(Reserva, id=reserva_id)
-
-    # Validar bloqueo de recursos por solapamiento
-    from django.db.models import Q
-    
-    if payload.vehiculo_id:
-        reservas_mismo_vehiculo = Reserva.objects.filter(
-            vehiculo_id=payload.vehiculo_id
-        ).filter(
-            Q(fecha_hora_inicio__lt=reserva.fecha_hora_fin, fecha_hora_fin__gt=reserva.fecha_hora_inicio)
-        ).exclude(id=reserva.id).exclude(
-            estado_reserva__in=[Reserva.EstadoReserva.CANCELADA, Reserva.EstadoReserva.RECHAZADA]
-        )
-        if reservas_mismo_vehiculo.exists():
-            raise HttpError(400, "El vehículo seleccionado ya está reservado para este horario.")
-
-    if payload.conductor_id:
-        reservas_mismo_conductor = Reserva.objects.filter(
-            conductor_id=payload.conductor_id
-        ).filter(
-            Q(fecha_hora_inicio__lt=reserva.fecha_hora_fin, fecha_hora_fin__gt=reserva.fecha_hora_inicio)
-        ).exclude(id=reserva.id).exclude(
-            estado_reserva__in=[Reserva.EstadoReserva.CANCELADA, Reserva.EstadoReserva.RECHAZADA]
-        )
-        if reservas_mismo_conductor.exists():
-            raise HttpError(400, "El conductor seleccionado ya está reservado para este horario.")
-
-    # Actualizar la reserva
-    reserva.tarifa_final = payload.tarifa_final
-    reserva.estado_reserva = payload.estado_reserva
-    
-    if payload.estado_pago:
-        reserva.estado_pago = payload.estado_pago
-    if payload.metodo_pago_registro:
-        reserva.metodo_pago_registro = payload.metodo_pago_registro
-
-    if payload.vehiculo_id:
-        reserva.vehiculo_id = payload.vehiculo_id
-    if payload.conductor_id:
-        reserva.conductor_id = payload.conductor_id
-
-    reserva.save()
-    
-    return 200, reserva
-
-@router.get("/reservas", response=list[ReservaOutSchema])
-def listar_reservas(request):
-    """
-    Lista las reservas. (Filtro por usuario si aplica)
-    """
-    if request.user.is_staff:
-        reservas = Reserva.objects.all()
-    elif request.user.is_authenticated:
-        reservas = Reserva.objects.filter(cliente=request.user)
-    else:
-        # fallback for testing
-        reservas = Reserva.objects.all()
-    
-    return reservas
-
 @router.post("/contacto/", response={200: dict})
 def recibir_contacto(request, payload: MensajeContactoIn):
     """
     Recibe los datos del formulario de contacto y los guarda en la base de datos.
     """
     MensajeContacto.objects.create(
-        nombre=payload.nombre,
-        email=payload.email,
-        telefono=payload.telefono,
-        asunto=payload.asunto,
-        mensaje=payload.mensaje
+        nombre=reglas.texto_requerido(payload.nombre, "nombre", 100),
+        email=reglas.validar_correo(payload.email),
+        telefono=reglas.normalizar_telefono(payload.telefono),
+        asunto=reglas.texto_requerido(payload.asunto, "asunto", 200),
+        mensaje=reglas.texto_requerido(payload.mensaje, "mensaje", 5000),
     )
     return {"success": True, "message": "Mensaje enviado"}

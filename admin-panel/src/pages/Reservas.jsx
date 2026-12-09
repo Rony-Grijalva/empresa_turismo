@@ -9,6 +9,16 @@ import ModalForm from '../components/ModalForm';
 import DetailModal from '../components/DetailModal';
 import { adminService } from '../services/api';
 import api from '../services/api';
+import { aInputFechaLocal, mensajeDeError, estadosPermitidos, validarReservaPanel } from '../utils/formato';
+
+const ETIQUETAS_ESTADO = {
+  PENDIENTE: 'Pendiente',
+  CONFIRMADA: 'Confirmada',
+  EN_CURSO: 'En Curso',
+  COMPLETADA: 'Completada',
+  RECHAZADA: 'Rechazada',
+  CANCELADA: 'Cancelada',
+};
 
 const Reservas = () => {
   const [data, setData] = useState([]);
@@ -80,7 +90,7 @@ const Reservas = () => {
     setLoading(true);
     try {
       const params = { limit: pagination.limit, offset: (page - 1) * pagination.limit };
-      if (search) params.search = search;
+      if (search) params.q = search;
       
       const response = await adminService.getReservas(params);
       setData(response.data.items);
@@ -124,7 +134,12 @@ const Reservas = () => {
         cliente_correo: item.cliente_correo || '',
         cliente_telefono: item.cliente_telefono || '',
         vehiculo_id: item.vehiculo?.id || item.vehiculo_id || '',
-        conductor_id: item.conductor?.id || item.conductor_id || ''
+        conductor_id: item.conductor?.id || item.conductor_id || '',
+        // El input datetime-local no acepta el ISO con zona horaria del backend
+        fecha_hora_inicio: aInputFechaLocal(item.fecha_hora_inicio),
+        fecha_hora_fin: aInputFechaLocal(item.fecha_hora_fin),
+        metodo_pago_registro: item.metodo_pago_registro || '',
+        notas: item.notas || '',
       });
       // Forzar carga de lookups con el ID actual para evitar exclusión circular
       if (item.fecha_hora_inicio && item.fecha_hora_fin) {
@@ -185,7 +200,7 @@ const Reservas = () => {
       loadData(pagination.page);
     } catch (error) {
       console.error(error);
-      toast.error("Error al actualizar el estado.", { id: "quick-action" });
+      toast.error(mensajeDeError(error, "Error al actualizar el estado."), { id: "quick-action" });
     }
   };
 
@@ -266,6 +281,11 @@ const Reservas = () => {
   };
 
   const onSubmit = async (formData) => {
+    const errorLocal = validarReservaPanel(formData, vehiculos);
+    if (errorLocal) {
+      toast.error(errorLocal);
+      return;
+    }
     try {
       const payload = {
         ...formData,
@@ -324,8 +344,8 @@ const Reservas = () => {
       case 'CONFIRMADA': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">Confirmada</span>;
       case 'EN_CURSO': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">En Curso</span>;
       case 'COMPLETADA': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-800">Completada</span>;
-      case 'CANCELADA':
-      case 'RECHAZADA': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">Cancelada</span>;
+      case 'CANCELADA': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">Cancelada</span>;
+      case 'RECHAZADA': return <span className="px-2 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-800">Rechazada</span>;
       default: return <span className="px-2 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-800">{status}</span>;
     }
   };
@@ -459,12 +479,14 @@ const Reservas = () => {
                     🔵 Completar Servicio
                   </button>
                 )}
+                {selectedItem.estado_reserva === 'CONFIRMADA' && (
                 <button
                   onClick={() => handleQuickAction('CANCELADA')}
                   className="flex-1 py-2 bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 rounded-md font-medium text-sm transition-colors"
                 >
                   🔴 Cancelar
                 </button>
+                )}
               </div>
             </div>
           )}
@@ -552,11 +574,9 @@ const Reservas = () => {
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Estado</label>
               <select {...register('estado_reserva')} className="w-full px-3 py-2 border rounded-md">
-                <option value="PENDIENTE">Pendiente</option>
-                <option value="CONFIRMADA">Confirmada</option>
-                <option value="EN_CURSO">En Curso</option>
-                <option value="COMPLETADA">Completada</option>
-                <option value="CANCELADA">Cancelada</option>
+                {(editingItem ? estadosPermitidos(editingItem.estado_reserva) : ['PENDIENTE', 'CONFIRMADA']).map((estado) => (
+                  <option key={estado} value={estado}>{ETIQUETAS_ESTADO[estado] || estado}</option>
+                ))}
               </select>
             </div>
             <div>

@@ -1,13 +1,15 @@
 from ninja import Router, Query
 from ninja.pagination import paginate
-from ninja_jwt.authentication import JWTAuth
+from config.permisos import SoloAdministradores
 from ninja.errors import HttpError
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from uuid import UUID
-import uuid
 from datetime import date, datetime, timedelta
 
+from django.db import transaction
+
+from operaciones import reglas
 from operaciones.models import Reserva, Vehiculo, MensajeContacto, Servicio, Conductor
 from operaciones.schemas import (
     ReservaOutSchema, ReservaEstadoUpdateSchema, ReservaInSchema, ReservaFilterSchema,
@@ -19,7 +21,7 @@ from operaciones.schemas import (
     MantenimientoInSchema, CalculoCombustibleInSchema, CalculoCombustibleOutSchema
 )
 
-admin_router = Router(auth=JWTAuth())
+admin_router = Router(auth=SoloAdministradores())
 
 def check_admin_or_superuser(request):
     """Verifica si el usuario es superuser o tiene rol ADMINISTRADOR"""
@@ -130,31 +132,66 @@ def admin_listar_reservas(request, filters: ReservaFilterSchema = Query(...)):
     qs = filters.filter(qs)
     return qs
 
+def _datos_validados(payload, reserva=None):
+    """Valida todos los campos que el panel envía al crear o editar una reserva."""
+    servicio = Servicio.objects.filter(id=payload.servicio_id).first()
+    if not servicio:
+        raise HttpError(400, "El servicio seleccionado no existe.")
+    vehiculo, conductor = reglas.obtener_recursos(payload.vehiculo_id, payload.conductor_id)
+
+    # Al editar se permite conservar fechas pasadas (p. ej. cerrar un servicio ya hecho),
+    # pero no mover una reserva a una fecha pasada.
+    fechas_cambian = reserva is None or (
+        payload.fecha_hora_inicio != reserva.fecha_hora_inicio or payload.fecha_hora_fin != reserva.fecha_hora_fin)
+    inicio, fin = reglas.validar_fechas(payload.fecha_hora_inicio, payload.fecha_hora_fin,
+                                        permitir_pasado=not fechas_cambian)
+    pasajeros = reglas.validar_pasajeros(payload.cantidad_pasajeros)
+    origen, destino = reglas.validar_ruta(payload.origen, payload.destino)
+
+    if reserva is None:
+        reglas.validar_estado_inicial(payload.estado_reserva, vehiculo, conductor)
+    else:
+        reglas.validar_transicion(reserva.estado_reserva, payload.estado_reserva, vehiculo, conductor)
+
+    if payload.estado_reserva in reglas.ESTADOS_QUE_OCUPAN:
+        reglas.validar_recursos(vehiculo, conductor, inicio, fin, pasajeros,
+                                excluir_id=reserva.id if reserva else None)
+
+    return dict(
+        cliente_nombre=reglas.texto_requerido(payload.cliente_nombre, "nombre del cliente", 200),
+        cliente_correo=reglas.validar_correo(payload.cliente_correo),
+        cliente_telefono=reglas.normalizar_telefono(payload.cliente_telefono),
+        servicio=servicio,
+        vehiculo=vehiculo,
+        conductor=conductor,
+        fecha_hora_inicio=inicio,
+        fecha_hora_fin=fin,
+        cantidad_pasajeros=pasajeros,
+        origen=origen,
+        destino=destino,
+        tarifa_final=reglas.validar_tarifa(payload.tarifa_final),
+        estado_reserva=payload.estado_reserva,
+        estado_pago=reglas.validar_opcion(payload.estado_pago, Reserva.EstadoPago, "estado_pago") or Reserva.EstadoPago.PENDIENTE,
+        metodo_pago_registro=reglas.validar_opcion(payload.metodo_pago_registro, Reserva.MetodoPago, "metodo_pago_registro"),
+        notas=(payload.notas or "").strip() or None,
+    )
+
+
+def _registrar_kilometraje(vehiculo, kilometraje_final):
+    if kilometraje_final is None or vehiculo is None:
+        return
+    if kilometraje_final < vehiculo.kilometraje_actual:
+        raise HttpError(400, f"El kilometraje final ({kilometraje_final}) no puede ser menor al actual del vehículo ({vehiculo.kilometraje_actual}).")
+    vehiculo.kilometraje_actual = kilometraje_final
+    vehiculo.save(update_fields=['kilometraje_actual'])
+
+
 @admin_router.post("/reservas/", tags=["Admin", "Reservas"], response={201: ReservaOutSchema})
 def admin_crear_reserva(request, payload: ReservaInSchema):
-    cliente_admin = request.user
-    codigo = f"MG-{str(uuid.uuid4().int)[:6]}"
-    
-    reserva = Reserva.objects.create(
-        codigo_reserva=codigo,
-        cliente=cliente_admin,
-        cliente_nombre=payload.cliente_nombre,
-        cliente_correo=payload.cliente_correo,
-        cliente_telefono=payload.cliente_telefono,
-        servicio_id=payload.servicio_id,
-        vehiculo_id=payload.vehiculo_id,
-        conductor_id=payload.conductor_id,
-        fecha_hora_inicio=payload.fecha_hora_inicio,
-        fecha_hora_fin=payload.fecha_hora_fin,
-        cantidad_pasajeros=payload.cantidad_pasajeros,
-        origen=payload.origen,
-        destino=payload.destino,
-        tarifa_final=payload.tarifa_final,
-        estado_reserva=payload.estado_reserva,
-        estado_pago=payload.estado_pago or Reserva.EstadoPago.PENDIENTE,
-        metodo_pago_registro=payload.metodo_pago_registro,
-        notas=payload.notas
-    )
+    with transaction.atomic():
+        datos = _datos_validados(payload)
+        # Mismo formato de código que la web pública (MG-AAAA-NNNN).
+        reserva = reglas.crear_con_codigo(cliente=request.user, **datos)
     return 201, reserva
 
 @admin_router.get("/calendario/", tags=["Admin", "Calendario"])
@@ -181,62 +218,33 @@ def admin_obtener_reserva(request, reserva_id: UUID):
 
 @admin_router.put("/reservas/{reserva_id}/estado", tags=["Admin", "Reservas"], response={200: ReservaOutSchema})
 def admin_actualizar_estado_reserva(request, reserva_id: UUID, payload: ReservaEstadoUpdateSchema):
-    reserva = get_object_or_404(Reserva, id=reserva_id)
-    
-    if payload.estado_reserva == Reserva.EstadoReserva.CONFIRMADA:
-        if not reserva.vehiculo or not reserva.conductor:
-            raise HttpError(400, "Error: No se puede confirmar una reserva sin un vehículo y conductor asignados (BR-07)")
-    
-    # Si pasa a completada, actualizar kilometraje del vehículo
-    if payload.estado_reserva == Reserva.EstadoReserva.COMPLETADA and payload.kilometraje_final is not None:
-        if reserva.vehiculo:
-            vehiculo = reserva.vehiculo
-            vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual, payload.kilometraje_final)
-            vehiculo.save(update_fields=['kilometraje_actual'])
-            
-    reserva.estado_reserva = payload.estado_reserva
-    reserva.save(update_fields=['estado_reserva'])
-    
+    with transaction.atomic():
+        reserva = get_object_or_404(Reserva.objects.select_for_update(), id=reserva_id)
+        nuevo = payload.estado_reserva
+        reglas.validar_transicion(reserva.estado_reserva, nuevo, reserva.vehiculo, reserva.conductor)
+
+        # Al (re)confirmar o iniciar, el horario podría haberse ocupado mientras tanto.
+        if nuevo in (Reserva.EstadoReserva.CONFIRMADA, Reserva.EstadoReserva.EN_CURSO) and nuevo != reserva.estado_reserva:
+            reglas.validar_recursos(reserva.vehiculo, reserva.conductor, reserva.fecha_hora_inicio,
+                                    reserva.fecha_hora_fin, reserva.cantidad_pasajeros, excluir_id=reserva.id)
+
+        if nuevo == Reserva.EstadoReserva.COMPLETADA:
+            _registrar_kilometraje(reserva.vehiculo, payload.kilometraje_final)
+
+        reserva.estado_reserva = nuevo
+        reserva.save(update_fields=['estado_reserva', 'updated_at'])
     return 200, reserva
 
 @admin_router.put("/reservas/{reserva_id}/", tags=["Admin", "Reservas"], response={200: ReservaOutSchema})
 def admin_actualizar_reserva(request, reserva_id: UUID, payload: ReservaInSchema):
-    reserva = get_object_or_404(Reserva, id=reserva_id)
-    
-    if payload.estado_reserva == Reserva.EstadoReserva.CONFIRMADA:
-        if not payload.vehiculo_id or not payload.conductor_id:
-            raise HttpError(400, "Error: No se puede confirmar una reserva sin un vehículo y conductor asignados (BR-07)")
-            
-    
-    reserva.cliente_nombre = payload.cliente_nombre
-    reserva.cliente_correo = payload.cliente_correo
-    reserva.cliente_telefono = payload.cliente_telefono
-    reserva.servicio_id = payload.servicio_id
-    reserva.vehiculo_id = payload.vehiculo_id
-    reserva.conductor_id = payload.conductor_id
-    reserva.fecha_hora_inicio = payload.fecha_hora_inicio
-    reserva.fecha_hora_fin = payload.fecha_hora_fin
-    reserva.cantidad_pasajeros = payload.cantidad_pasajeros
-    reserva.origen = payload.origen
-    reserva.destino = payload.destino
-    reserva.tarifa_final = payload.tarifa_final
-    reserva.estado_reserva = payload.estado_reserva
-    
-    if payload.estado_pago:
-        reserva.estado_pago = payload.estado_pago
-    if payload.metodo_pago_registro:
-        reserva.metodo_pago_registro = payload.metodo_pago_registro
-    if payload.notas is not None:
-        reserva.notas = payload.notas
-        
-    reserva.save()
-    
-    # Interceptar COMPLETADA para kilometraje
-    if reserva.estado_reserva == Reserva.EstadoReserva.COMPLETADA and reserva.vehiculo and payload.kilometraje_final:
-        if payload.kilometraje_final > reserva.vehiculo.kilometraje_actual:
-            reserva.vehiculo.kilometraje_actual = payload.kilometraje_final
-            reserva.vehiculo.save()
-            
+    with transaction.atomic():
+        reserva = get_object_or_404(Reserva.objects.select_for_update(), id=reserva_id)
+        datos = _datos_validados(payload, reserva)
+        for campo, valor in datos.items():
+            setattr(reserva, campo, valor)
+        if datos['estado_reserva'] == Reserva.EstadoReserva.COMPLETADA:
+            _registrar_kilometraje(reserva.vehiculo, payload.kilometraje_final)
+        reserva.save()
     return 200, reserva
 
 
@@ -252,39 +260,20 @@ def admin_eliminar_reserva(request, reserva_id: UUID):
 # ==========================================
 @admin_router.post("/rutas/asignar/", tags=["Admin", "Rutas"], response={200: ReservaOutSchema})
 def asignar_ruta(request, payload: AsignarRutaSchema):
-    """Asigna un vehículo y un conductor a una reserva (ruta) específica."""
-    reserva = get_object_or_404(Reserva, id=payload.reserva_id)
-    vehiculo = get_object_or_404(Vehiculo, id=payload.vehiculo_id)
-    conductor = get_object_or_404(Conductor, id=payload.conductor_id)
-    
-    # BR-03: Bloqueo Preventivo por Mantenimiento
-    if (vehiculo.kilometraje_actual - vehiculo.kilometraje_base) > 10000:
-        raise HttpError(400, "Error: El vehículo requiere mantenimiento preventivo y no puede ser asignado (BR-03)")
-        
-    # BR-02 / RDm-01 (Aforo MTC): la cantidad de pasajeros no puede superar el
-    # número de asientos (capacidad) declarado en la tarjeta de propiedad del vehículo.
-    if reserva.cantidad_pasajeros and vehiculo.capacidad:
-        if reserva.cantidad_pasajeros > vehiculo.capacidad:
-            raise HttpError(400, "Error: La cantidad de pasajeros supera el aforo (asientos) del vehículo seleccionado (RDm-01 / BR-02)")
-            
-    # BR-01: Prevención de Solapamiento
-    from django.db.models import Q
-    overlapping = Reserva.objects.filter(
-        vehiculo=vehiculo,
-        estado_reserva__in=[Reserva.EstadoReserva.PENDIENTE, Reserva.EstadoReserva.CONFIRMADA]
-    ).filter(
-        Q(fecha_hora_inicio__lt=reserva.fecha_hora_fin, fecha_hora_fin__gt=reserva.fecha_hora_inicio)
-    ).exclude(id=reserva.id).exists()
-    
-    if overlapping:
-        raise HttpError(400, "Error: El vehículo ya se encuentra asignado a otra ruta en ese horario (BR-01)")
-    
-    reserva.vehiculo = vehiculo
-    reserva.conductor = conductor
-    if reserva.estado_reserva == Reserva.EstadoReserva.PENDIENTE:
+    """Asigna un vehículo y un conductor a una reserva (ruta) y la confirma si estaba pendiente."""
+    with transaction.atomic():
+        reserva = get_object_or_404(Reserva.objects.select_for_update(), id=payload.reserva_id)
+        if reserva.estado_reserva not in (Reserva.EstadoReserva.PENDIENTE, Reserva.EstadoReserva.CONFIRMADA):
+            raise HttpError(400, f"No se pueden asignar recursos a una reserva {reserva.estado_reserva}.")
+        if not payload.vehiculo_id or not payload.conductor_id:
+            raise HttpError(400, "Debes indicar vehículo y conductor (BR-07).")
+        vehiculo, conductor = reglas.obtener_recursos(payload.vehiculo_id, payload.conductor_id)
+        reglas.validar_recursos(vehiculo, conductor, reserva.fecha_hora_inicio, reserva.fecha_hora_fin,
+                                reserva.cantidad_pasajeros, excluir_id=reserva.id)
+        reserva.vehiculo = vehiculo
+        reserva.conductor = conductor
         reserva.estado_reserva = Reserva.EstadoReserva.CONFIRMADA
-    reserva.save()
-    
+        reserva.save()
     return 200, reserva
 
 @admin_router.post("/rutas/calcular-combustible/", tags=["Admin", "Rutas"], response={200: CalculoCombustibleOutSchema})
@@ -303,15 +292,18 @@ def calcular_combustible_endpoint(request, payload: CalculoCombustibleInSchema):
 @admin_router.post("/mantenimientos/", tags=["Admin", "Mantenimientos"], response={201: dict})
 def registrar_mantenimiento(request, payload: MantenimientoInSchema):
     from operaciones.models import Mantenimiento
-    mantenimiento = Mantenimiento.objects.create(**payload.dict())
-    
-    # Actualizar kilometraje del vehículo
-    vehiculo = mantenimiento.vehiculo
-    vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual, mantenimiento.kilometraje_realizado)
-    vehiculo.kilometraje_base = mantenimiento.kilometraje_realizado
-    vehiculo.save()
-    
-    return 201, {"success": True}
+    vehiculo = get_object_or_404(Vehiculo, id=payload.vehiculo_id)
+    if payload.kilometraje_realizado < 0 or payload.costo < 0:
+        raise HttpError(400, "El kilometraje y el costo no pueden ser negativos.")
+    if payload.fecha > date.today():
+        raise HttpError(400, "La fecha del mantenimiento no puede ser futura.")
+    with transaction.atomic():
+        mantenimiento = Mantenimiento.objects.create(**payload.dict())
+        # El mantenimiento reinicia el contador de km para el próximo preventivo (BR-03).
+        vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual, mantenimiento.kilometraje_realizado)
+        vehiculo.kilometraje_base = mantenimiento.kilometraje_realizado
+        vehiculo.save()
+    return 201, {"success": True, "id": str(mantenimiento.id)}
 
 # ==========================================
 # REGISTRO DE COMBUSTIBLE
@@ -505,75 +497,52 @@ def bulk_delete_mensajes(request, payload: BulkIntIdsSchema):
     return {"success": True, "message": f"{len(payload.ids)} mensajes eliminados"}
 
 # ==========================================
-# MANTENIMIENTOS
-# ==========================================
-@admin_router.post("/mantenimientos/", tags=["Admin", "Mantenimientos"], response={201: dict})
-def crear_mantenimiento(request, payload: MantenimientoInSchema):
-    mantenimiento = Mantenimiento.objects.create(**payload.dict())
-    
-    # Interceptar creación para actualizar kilometraje del vehículo
-    vehiculo = mantenimiento.vehiculo
-    vehiculo.kilometraje_base = mantenimiento.kilometraje_realizado
-    if mantenimiento.kilometraje_realizado > vehiculo.kilometraje_actual:
-        vehiculo.kilometraje_actual = mantenimiento.kilometraje_realizado
-    vehiculo.save()
-    
-    return 201, {"id": str(mantenimiento.id)}
-
-# ==========================================
 # ENDPOINTS AUXILIARES PARA FORMULARIOS (Lookups)
 # ==========================================
 @admin_router.get("/lookups/servicios", tags=["Admin", "Lookups"])
 def get_servicios_lookup(request):
     return [{"id": str(s.id), "nombre": s.nombre} for s in Servicio.objects.filter(activo=True)]
 
-@admin_router.get("/lookups/vehiculos", tags=["Admin", "Lookups"])
-def get_vehiculos_lookup(request, inicio: str = None, fin: str = None, reserva_id: str = None):
-    # Siempre excluir vehículos en mantenimiento
-    vehiculos = Vehiculo.objects.exclude(estado=Vehiculo.Estado.MANTENIMIENTO)
+def _rango_lookup(inicio, fin):
+    from django.utils.dateparse import parse_datetime
+    from django.utils import timezone
+    a, b = parse_datetime(inicio or ""), parse_datetime(fin or "")
+    if not a or not b:
+        return None
+    a = timezone.make_aware(a) if timezone.is_naive(a) else a
+    b = timezone.make_aware(b) if timezone.is_naive(b) else b
+    return (a, b) if b > a else None
 
-    if inicio and fin:
-        from django.db.models import Q
-        ocupados_qs = Reserva.objects.filter(
-            estado_reserva__in=[Reserva.EstadoReserva.PENDIENTE, Reserva.EstadoReserva.CONFIRMADA, Reserva.EstadoReserva.EN_CURSO],
-            vehiculo__isnull=False
-        ).filter(
-            Q(fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
-        )
-        if reserva_id:
-            ocupados_qs = ocupados_qs.exclude(id=reserva_id)
-            
-        vehiculos_ocupados = ocupados_qs.values_list('vehiculo_id', flat=True)
-        vehiculos = vehiculos.exclude(id__in=vehiculos_ocupados)
-    
+
+@admin_router.get("/lookups/vehiculos", tags=["Admin", "Lookups"])
+def get_vehiculos_lookup(request, inicio: str = None, fin: str = None, reserva_id: UUID = None):
+    """Vehículos que se pueden asignar. Con rango de fechas, excluye los que ya tienen
+    otro servicio que se cruza (con margen de 30 min) y los que superan el límite de km."""
+    vehiculos = Vehiculo.objects.exclude(estado=Vehiculo.Estado.MANTENIMIENTO)
+    rango = _rango_lookup(inicio, fin)
+    if rango:
+        vehiculos = vehiculos.exclude(id__in=reglas.vehiculos_ocupados(*rango, excluir_id=reserva_id))
     return [{
-        "id": str(v.id), 
-        "nombre": f"{v.placa} - {v.marca} {v.modelo}",
+        "id": str(v.id),
+        "nombre": f"{v.placa} - {v.marca} {v.modelo} ({v.capacidad} asientos)",
         "estado": v.estado,
         "placa": v.placa,
         "marca": v.marca,
-        "modelo": v.modelo
-    } for v in vehiculos]
+        "modelo": v.modelo,
+        "capacidad": v.capacidad,
+    } for v in vehiculos
+        if (v.kilometraje_actual - v.kilometraje_base) <= reglas.LIMITE_KM_SIN_MANTENIMIENTO]
 
 @admin_router.get("/lookups/conductores", tags=["Admin", "Lookups"])
-def get_conductores_lookup(request, inicio: str = None, fin: str = None, reserva_id: str = None):
-    # Siempre excluir conductores globalmente NO_DISPONIBLES
-    conductores = Conductor.objects.exclude(estado=Conductor.Estado.NO_DISPONIBLE)
-
-    if inicio and fin:
-        from django.db.models import Q
-        ocupados_qs = Reserva.objects.filter(
-            estado_reserva__in=[Reserva.EstadoReserva.PENDIENTE, Reserva.EstadoReserva.CONFIRMADA, Reserva.EstadoReserva.EN_CURSO],
-            conductor__isnull=False
-        ).filter(
-            Q(fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
-        )
-        if reserva_id:
-            ocupados_qs = ocupados_qs.exclude(id=reserva_id)
-            
-        conductores_ocupados = ocupados_qs.values_list('conductor_id', flat=True)
-        conductores = conductores.exclude(id__in=conductores_ocupados)
-    
+def get_conductores_lookup(request, inicio: str = None, fin: str = None, reserva_id: UUID = None):
+    """Conductores que se pueden asignar. Con rango de fechas, el criterio es el horario
+    (un conductor ocupado hoy sí puede tomar un servicio de otro día)."""
+    conductores = Conductor.objects.all()
+    rango = _rango_lookup(inicio, fin)
+    if rango:
+        conductores = conductores.exclude(id__in=reglas.conductores_ocupados(*rango, excluir_id=reserva_id))
+    else:
+        conductores = conductores.exclude(estado=Conductor.Estado.NO_DISPONIBLE)
     return [{"id": str(c.id), "nombre": c.nombre} for c in conductores]
 
 @admin_router.get("/lookups/clientes", tags=["Admin", "Lookups"])

@@ -79,7 +79,7 @@ El backend sigue el patrón **MVT** de Django y expone la API con **Django Ninja
 | Base de datos | PostgreSQL |
 | Frontend público | React 19, Vite, React Router, Tailwind CSS, Axios |
 | Panel administrativo | React 19, Vite, Tailwind CSS, Recharts, Axios |
-| Pruebas | pytest, pytest-django |
+| Pruebas | pytest, pytest-django, Vitest, Testing Library |
 | Servidor de estáticos | WhiteNoise |
 | Despliegue | Vercel (frontends) · Render (backend + base de datos) |
 
@@ -225,12 +225,19 @@ Aplicación React (`admin-panel/`) protegida por login (JWT):
 
 Reglas implementadas en el backend:
 
-- **Aforo (RDm-01):** al asignar un vehículo, los pasajeros no pueden superar su número de asientos (`capacidad`).
-- **Cruce de horarios (RDm-02):** un vehículo o conductor no puede asignarse a dos reservas que se solapan en el tiempo.
-- **Código único (RF-04):** cada reserva recibe un código correlativo `MG-AAAA-NNNN`.
+Todas viven en `backend/operaciones/reglas.py` y se aplican en **todas** las vías (web pública, crear/editar en el panel, cambio de estado y asignación de ruta), así que no se pueden saltar entrando por otro endpoint.
+
+- **Aforo (RDm-01):** los pasajeros no pueden superar el número de asientos (`capacidad`) del vehículo.
+- **Cruce de horarios (RDm-02 / CU-20):** un vehículo o conductor no puede estar en dos reservas activas (PENDIENTE, CONFIRMADA o EN_CURSO) cuyos horarios se crucen; se exige un **margen de 30 minutos** entre servicios. Los desplegables del panel solo muestran recursos libres en ese horario.
+- **Disponibilidad:** `NO_DISPONIBLE` significa "en servicio ahora" (reserva EN_CURSO). Confirmar una reserva para otro día no bloquea el vehículo ni al conductor. Para corregir datos guardados con la versión anterior: `python manage.py recalcular_disponibilidad --simular` (y luego sin `--simular`).
+- **Mantenimiento (BR-03):** no se asignan vehículos en `MANTENIMIENTO` ni con más de 10 000 km desde el último mantenimiento.
+- **Transiciones de estado (CU-16):** PENDIENTE → CONFIRMADA / RECHAZADA / CANCELADA; CONFIRMADA → EN_CURSO / CANCELADA / PENDIENTE; EN_CURSO → COMPLETADA. Los estados finales no cambian.
+- **Validaciones (CU-03 / CU-17):** fecha de inicio no pasada, fin posterior al inicio, origen distinto del destino, correo válido, celular de 9 dígitos, 1 a 100 pasajeros, tarifa no negativa.
+- **Código único (RF-04 / CU-05):** código correlativo `MG-AAAA-NNNN` (también para reservas creadas en el panel), con reintentos si dos reservas llegan a la vez.
 - **Confirmación (RF-05):** al registrar la reserva se envía un correo automático con el código.
 - **Consentimiento (RDm-04):** el formulario exige aceptar la Ley N.° 29733 antes de guardar los datos.
-- **Confirmación con recursos:** una reserva no puede pasar a `CONFIRMADA` sin vehículo y conductor asignados.
+- **Confirmación con recursos (BR-07):** una reserva no puede pasar a `CONFIRMADA` ni `EN_CURSO` sin vehículo y conductor.
+- **Seguridad:** el panel exige token JWT **y** rol `ADMIN`. El seguimiento público no devuelve correo, teléfono ni tarifa.
 
 ---
 
@@ -329,14 +336,27 @@ VITE_API_URL=http://127.0.0.1:8000/api
 
 ## Pruebas automatizadas
 
-Suite con **pytest** sobre los flujos críticos de la API (`backend/operaciones/test_api.py`):
+**Backend** (pytest, 117 pruebas):
 
 ```bash
 cd backend
 venv\Scripts\python -m pytest        # -v para ver cada prueba
 ```
 
-Cubre: listado de servicios activos, generación del código de reserva, envío del correo de confirmación, consulta por código de seguimiento y la regla de no solapamiento de horarios.
+| Archivo | Qué cubre |
+|---|---|
+| `operaciones/test_api.py` | Web pública: servicios, registro de reserva con todos sus datos, código correlativo, correo, validaciones del formulario, seguimiento sin datos sensibles, contacto. |
+| `operaciones/test_disponibilidad.py` | Cruces de horario de vehículo y conductor (con margen de 30 min) al crear, editar y asignar ruta; aforo; mantenimiento; desplegables del panel; estados DISPONIBLE / NO_DISPONIBLE. |
+| `operaciones/test_admin_panel.py` | Flujo completo cliente → panel → seguimiento; transiciones de estado; kilometraje; flota, mantenimiento, conductores, mensajes, dashboard y CSV. |
+| `operaciones/test_seguridad.py` | Endpoints sin sesión, token inválido, usuario con rol CLIENTE o desactivado, login. |
+| `usuarios/test_usuarios.py` | Gestión de usuarios del panel. |
+
+**Frontends** (Vitest + Testing Library):
+
+```bash
+cd admin-panel && npm test     # 28 pruebas: login, menú lateral, tabla, validaciones
+cd frontend && npm test        # 30 pruebas: menú móvil, formulario de reserva, seguimiento, validaciones
+```
 
 ---
 

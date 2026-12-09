@@ -1,6 +1,6 @@
 from ninja import Router, Query
 from ninja.pagination import paginate
-from ninja_jwt.authentication import JWTAuth
+from config.permisos import SoloAdministradores
 from ninja.errors import HttpError
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
@@ -11,7 +11,7 @@ from usuarios.schemas import (
     UsuarioInSchema, UsuarioOutSchema, UsuarioFilterSchema, BulkUsuarioIdsSchema
 )
 
-usuarios_admin_router = Router(auth=JWTAuth())
+usuarios_admin_router = Router(auth=SoloAdministradores())
 Usuario = get_user_model()
 
 def check_admin_or_superuser(request):

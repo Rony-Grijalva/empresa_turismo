@@ -14,7 +14,7 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
-    if (token) {
+    if (token && !config.headers['Authorization']) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
     return config;
@@ -27,7 +27,8 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    // En el login un 401 significa "credenciales incorrectas": no redirigir (se perdería el mensaje).
+    if (error.response && error.response.status === 401 && !error.config?.sinRedireccion) {
       localStorage.removeItem('accessToken');
       window.location.href = '/login';
     }

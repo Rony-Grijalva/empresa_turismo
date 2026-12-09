@@ -1,155 +1,188 @@
 """
-Pruebas automatizadas de la API de Operaciones (RD-07).
+Pruebas de la API PÚBLICA (lo que usa el cliente en la página web).
 
-Cubren el flujo público de reservas y una regla de dominio:
   - RF-01  Listado de servicios (solo activos)
-  - RF-02/RF-04  Registro de reserva y generación de código MG-AAAA-NNNN
-  - RF-05  Envío de correo de confirmación
-  - RF-08  Consulta de estado por código de seguimiento
-  - RDm-02 Prevención de cruce de horarios (mismo vehículo)
+  - RF-02/RF-04  Registro de reserva y código MG-AAAA-NNNN (CU-05)
+  - CU-03  Validaciones del formulario en el servidor
+  - RF-05  Correo de confirmación
+  - RF-08 / CU-06  Seguimiento por código sin exponer datos personales
+  - CU-07  Formulario de contacto
 
-Ejecutar:  .\venv\Scripts\python -m pytest -v
+Ejecutar:  .\\venv\\Scripts\\python -m pytest -v
 """
-import pytest
+from datetime import date, timedelta
 from decimal import Decimal
-from datetime import timedelta
 
-from django.utils import timezone
+import pytest
 from django.core import mail
-from ninja.testing import TestClient
+from django.utils import timezone
 
-from operaciones import api as operaciones_api
-from operaciones.api import router
-from operaciones.models import Servicio, Reserva, Vehiculo, Conductor
-
-client = TestClient(router)
+from conftest import manana
+from operaciones.models import Servicio, Reserva, MensajeContacto
 
 
-class _HiloInmediato:
-    """Sustituto de threading.Thread que ejecuta el target de forma síncrona.
-
-    El correo de confirmación se envía en un hilo en segundo plano; en las
-    pruebas eso genera carreras (el outbox se verifica antes de que el hilo
-    termine, o un hilo tardío de una prueba contamina la siguiente). Con este
-    doble, el envío ocurre en línea y las aserciones son deterministas.
-    """
-
-    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
-        self._target = target
-        self._args = args
-        self._kwargs = kwargs or {}
-
-    def start(self):
-        if self._target:
-            self._target(*self._args, **self._kwargs)
-
-
-@pytest.fixture(autouse=True)
-def correos_sincronos(monkeypatch):
-    monkeypatch.setattr(operaciones_api.threading, "Thread", _HiloInmediato)
-
-
-@pytest.fixture
-def servicio(db):
-    return Servicio.objects.create(
-        nombre="Transporte Turístico",
-        descripcion="Servicio de prueba",
-        tarifa_referencial=Decimal("250.00"),
-        activo=True,
-    )
-
-
-def _payload(servicio, pasajeros=4):
-    inicio = timezone.now() + timedelta(days=1)
-    return {
+def datos_reserva(servicio, **cambios):
+    inicio = manana(10)
+    datos = {
         "servicio_id": str(servicio.id),
-        "cliente_nombre": "Cliente Test",
-        "cliente_correo": "test@correo.com",
-        "cliente_telefono": "999888777",
+        "cliente_nombre": "María López",
+        "cliente_correo": "maria@example.com",
+        "cliente_telefono": "987654321",
         "fecha_hora_inicio": inicio.isoformat(),
         "fecha_hora_fin": (inicio + timedelta(hours=3)).isoformat(),
-        "cantidad_pasajeros": pasajeros,
-        "origen": "Lima",
-        "destino": "Cusco",
-        "notas": "",
+        "cantidad_pasajeros": 4,
+        "origen": "Aeropuerto Jorge Chávez",
+        "destino": "Miraflores",
+        "notas": "Llevamos 6 maletas",
     }
+    datos.update(cambios)
+    return datos
 
 
-def test_listar_servicios_solo_activos(db):
-    """RF-01: el catálogo público expone únicamente servicios activos."""
-    Servicio.objects.create(nombre="Activo", tarifa_referencial=Decimal("100.00"), activo=True)
-    Servicio.objects.create(nombre="Inactivo", tarifa_referencial=Decimal("100.00"), activo=False)
+# ── Servicios ────────────────────────────────────────────────────────────────
 
-    resp = client.get("/servicios")
+def test_lista_solo_servicios_activos(publico, servicio):
+    Servicio.objects.create(nombre="Inactivo", tarifa_referencial=Decimal("1"), activo=False)
+    resp = publico.get("/operaciones/servicios")
     assert resp.status_code == 200
-    nombres = [s["nombre"] for s in resp.json()]
-    assert "Activo" in nombres
-    assert "Inactivo" not in nombres
+    assert [s["nombre"] for s in resp.json()] == ["Transporte Turístico"]
 
 
-def test_crear_reserva_genera_codigo_correlativo(servicio):
-    """RF-02/RF-04: cada reserva obtiene un código MG-AAAA-NNNN correlativo."""
-    anio = timezone.now().year
+# ── Registro de reserva ──────────────────────────────────────────────────────
 
-    r1 = client.post("/reservas", json=_payload(servicio))
-    r2 = client.post("/reservas", json=_payload(servicio))
-    assert r1.status_code == 201 and r2.status_code == 201
+def test_crea_reserva_con_todos_los_datos(publico, servicio):
+    resp = publico.post("/operaciones/reservas", datos_reserva(servicio))
+    assert resp.status_code == 201, resp.content
+    r = Reserva.objects.get(codigo_reserva=resp.json()["codigo_reserva"])
+    assert r.estado_reserva == Reserva.EstadoReserva.PENDIENTE
+    assert r.cliente_nombre == "María López"
+    assert r.cliente_correo == "maria@example.com"
+    assert r.cliente_telefono == "987654321"
+    assert r.cantidad_pasajeros == 4
+    assert r.origen == "Aeropuerto Jorge Chávez" and r.destino == "Miraflores"
+    assert r.notas == "Llevamos 6 maletas"
+    assert r.tarifa_final == Decimal("250.00")  # tarifa referencial del servicio
+    assert r.vehiculo is None and r.conductor is None
 
-    assert r1.json()["codigo_reserva"] == f"MG-{anio}-0001"
-    assert r2.json()["codigo_reserva"] == f"MG-{anio}-0002"
+
+def test_codigo_correlativo_por_anio(publico, servicio):
+    anio = date.today().year
+    c1 = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    c2 = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    assert c1 == f"MG-{anio}-0001"
+    assert c2 == f"MG-{anio}-0002"
 
 
-def test_crear_reserva_envia_correo_confirmacion(servicio):
-    """RF-05: al registrar la reserva se envía el correo con el código."""
-    resp = client.post("/reservas", json=_payload(servicio))
-    codigo = resp.json()["codigo_reserva"]
+def test_codigo_no_reutiliza_numero_de_reserva_borrada(publico, servicio):
+    c1 = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    Reserva.objects.get(codigo_reserva=c1).delete()  # borrado lógico
+    c2 = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    assert c2.endswith("-0002")
 
+
+def test_envia_correo_de_confirmacion(publico, servicio):
+    mail.outbox = []
+    codigo = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
     assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["maria@example.com"]
     assert codigo in mail.outbox[0].body
-    assert mail.outbox[0].to == ["test@correo.com"]
 
 
-def test_seguimiento_encuentra_reserva_y_404(servicio):
-    """RF-08: la consulta por código devuelve la reserva o 404 si no existe."""
-    codigo = client.post("/reservas", json=_payload(servicio)).json()["codigo_reserva"]
-
-    ok = client.get(f"/reservas/seguimiento/{codigo}")
-    assert ok.status_code == 200
-    assert ok.json()["codigo_reserva"] == codigo
-
-    nf = client.get("/reservas/seguimiento/MG-9999-9999")
-    assert nf.status_code == 404
+def test_telefono_con_prefijo_51_se_normaliza(publico, servicio):
+    resp = publico.post("/operaciones/reservas", datos_reserva(servicio, cliente_telefono="+51 987 654 321"))
+    assert resp.status_code == 201
+    assert Reserva.objects.get().cliente_telefono == "987654321"
 
 
-def test_regla_cruce_de_horarios_mismo_vehiculo(servicio):
-    """RDm-02: no se puede asignar un vehículo que ya tiene una reserva solapada."""
-    inicio = timezone.now() + timedelta(days=2)
-    vehiculo = Vehiculo.objects.create(
-        placa="TST-001", marca="Toyota", modelo="Hiace", capacidad=12, anio=2022,
-        estado=Vehiculo.Estado.DISPONIBLE,
-    )
+@pytest.mark.parametrize("cambio, mensaje", [
+    ({"fecha_hora_inicio": "2020-01-01T10:00:00-05:00", "fecha_hora_fin": "2020-01-01T12:00:00-05:00"}, "pasado"),
+    ({"fecha_hora_fin": manana(8).isoformat()}, "posterior"),               # fin antes que inicio
+    ({"fecha_hora_fin": manana(10).isoformat()}, "posterior"),              # fin igual a inicio
+    ({"origen": "Lima", "destino": "  lima "}, "iguales"),
+    ({"cliente_nombre": "   "}, "obligatorio"),
+    ({"origen": ""}, "obligatorio"),
+    ({"cliente_correo": "no-es-correo"}, "correo"),
+    ({"cliente_telefono": "12345"}, "teléfono"),
+    ({"cliente_telefono": "887654321"}, "teléfono"),                       # no empieza con 9
+    ({"cantidad_pasajeros": 1000}, "pasajeros"),
+])
+def test_rechaza_datos_invalidos(publico, servicio, cambio, mensaje):
+    resp = publico.post("/operaciones/reservas", datos_reserva(servicio, **cambio))
+    assert resp.status_code == 400, resp.content
+    assert mensaje in resp.json()["detail"].lower()
+    assert Reserva.objects.count() == 0
 
-    def nueva_reserva(codigo):
-        return Reserva.objects.create(
-            codigo_reserva=codigo, cliente_nombre="X", cliente_correo="x@x.com",
-            servicio=servicio, fecha_hora_inicio=inicio,
-            fecha_hora_fin=inicio + timedelta(hours=4), cantidad_pasajeros=5,
-            origen="A", destino="B", tarifa_final=Decimal("250.00"),
-            estado_reserva=Reserva.EstadoReserva.CONFIRMADA,
-        )
 
-    reserva_a = nueva_reserva("MG-TEST-0001")
-    reserva_a.vehiculo = vehiculo
-    reserva_a.save()
+@pytest.mark.parametrize("pasajeros", [0, -3])
+def test_rechaza_pasajeros_no_positivos(publico, servicio, pasajeros):
+    resp = publico.post("/operaciones/reservas", datos_reserva(servicio, cantidad_pasajeros=pasajeros))
+    assert resp.status_code in (400, 422)
+    assert Reserva.objects.count() == 0
 
-    reserva_b = nueva_reserva("MG-TEST-0002")  # se solapa en el mismo horario
 
-    resp = client.put(
-        f"/reservas/{reserva_b.id}/admin",
-        json={
-            "tarifa_final": "250.00",
-            "estado_reserva": "CONFIRMADA",
-            "vehiculo_id": str(vehiculo.id),
-        },
-    )
-    assert resp.status_code == 400  # bloqueado por solapamiento (y valida el fix de HttpError)
+def test_rechaza_servicio_inactivo_o_inexistente(publico, servicio):
+    servicio.activo = False
+    servicio.save()
+    assert publico.post("/operaciones/reservas", datos_reserva(servicio)).status_code == 400
+    otro = datos_reserva(servicio, servicio_id="00000000-0000-0000-0000-000000000000")
+    assert publico.post("/operaciones/reservas", otro).status_code == 400
+
+
+def test_rechaza_json_incompleto(publico, servicio):
+    datos = datos_reserva(servicio)
+    del datos["fecha_hora_inicio"]
+    assert publico.post("/operaciones/reservas", datos).status_code == 422
+
+
+def test_cliente_no_puede_fijar_tarifa_ni_estado(publico, servicio):
+    """Campos extra enviados por un cliente malicioso se ignoran."""
+    datos = datos_reserva(servicio, tarifa_final="1.00", estado_reserva="CONFIRMADA")
+    assert publico.post("/operaciones/reservas", datos).status_code == 201
+    r = Reserva.objects.get()
+    assert r.tarifa_final == Decimal("250.00")
+    assert r.estado_reserva == Reserva.EstadoReserva.PENDIENTE
+
+
+# ── Seguimiento ──────────────────────────────────────────────────────────────
+
+def test_seguimiento_por_codigo_sin_datos_sensibles(publico, servicio):
+    codigo = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    resp = publico.get(f"/operaciones/reservas/seguimiento/{codigo.lower()}")  # no distingue mayúsculas
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["codigo_reserva"] == codigo
+    assert data["estado_reserva"] == "PENDIENTE"
+    assert data["servicio_nombre"] == "Transporte Turístico"
+    assert data["cliente_nombre"] == "María"  # solo el primer nombre
+    for privado in ("cliente_correo", "cliente_telefono", "tarifa_final", "id", "notas"):
+        assert privado not in data
+
+
+def test_seguimiento_codigo_inexistente(publico, db):
+    resp = publico.get("/operaciones/reservas/seguimiento/MG-9999-9999")
+    assert resp.status_code == 404
+
+
+def test_seguimiento_no_muestra_reservas_borradas(publico, servicio):
+    codigo = publico.post("/operaciones/reservas", datos_reserva(servicio)).json()["codigo_reserva"]
+    Reserva.objects.get(codigo_reserva=codigo).delete()
+    assert publico.get(f"/operaciones/reservas/seguimiento/{codigo}").status_code == 404
+
+
+# ── Contacto ─────────────────────────────────────────────────────────────────
+
+def test_contacto_guarda_mensaje(publico, db):
+    resp = publico.post("/operaciones/contacto/", {
+        "nombre": "Pedro", "email": "pedro@example.com", "asunto": "Cotización", "mensaje": "Hola",
+    })
+    assert resp.status_code == 200
+    m = MensajeContacto.objects.get()
+    assert (m.nombre, m.email, m.leido) == ("Pedro", "pedro@example.com", False)
+
+
+@pytest.mark.parametrize("cambio", [{"email": "malo"}, {"mensaje": "   "}, {"nombre": ""}])
+def test_contacto_rechaza_datos_invalidos(publico, db, cambio):
+    datos = {"nombre": "Pedro", "email": "pedro@example.com", "asunto": "Cotización", "mensaje": "Hola"}
+    datos.update(cambio)
+    assert publico.post("/operaciones/contacto/", datos).status_code == 400
+    assert MensajeContacto.objects.count() == 0

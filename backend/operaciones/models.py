@@ -368,21 +368,47 @@ class Reserva(BaseModel):
         return f'[{self.codigo_reserva}] {self.cliente_nombre} — {self.fecha_hora_inicio.strftime("%d/%m/%Y %H:%M")} ({self.get_estado_reserva_display()})'
 
     def save(self, *args, **kwargs):
+        # Estado y recursos antes de guardar (la reserva puede cambiar de vehículo/conductor)
+        previo = None
+        if not self._state.adding:
+            previo = Reserva.all_objects.filter(pk=self.pk).values('estado_reserva', 'vehiculo_id', 'conductor_id').first()
         super().save(*args, **kwargs)
-        # BR: Bloqueo Global Estricto
-        if self.vehiculo:
-            if self.estado_reserva in [self.EstadoReserva.CONFIRMADA, self.EstadoReserva.EN_CURSO]:
-                self.vehiculo.estado = 'NO_DISPONIBLE'
-            elif self.estado_reserva in [self.EstadoReserva.COMPLETADA, self.EstadoReserva.CANCELADA, self.EstadoReserva.RECHAZADA]:
-                self.vehiculo.estado = 'DISPONIBLE'
-            self.vehiculo.save(update_fields=['estado'])
-            
-        if self.conductor:
-            if self.estado_reserva in [self.EstadoReserva.CONFIRMADA, self.EstadoReserva.EN_CURSO]:
-                self.conductor.estado = 'NO_DISPONIBLE'
-            elif self.estado_reserva in [self.EstadoReserva.COMPLETADA, self.EstadoReserva.CANCELADA, self.EstadoReserva.RECHAZADA]:
-                self.conductor.estado = 'DISPONIBLE'
-            self.conductor.save(update_fields=['estado'])
+
+        # "NO_DISPONIBLE" significa "en servicio AHORA" (reserva EN_CURSO). Confirmar
+        # una reserva para otra fecha NO bloquea el recurso de forma global: los cruces
+        # de horario se validan por fechas en operaciones/reglas.py.
+        en_curso = Reserva.EstadoReserva.EN_CURSO
+        afectados_v = {self.vehiculo_id}
+        afectados_c = {self.conductor_id}
+        if previo:
+            afectados_v.add(previo['vehiculo_id'])
+            afectados_c.add(previo['conductor_id'])
+        toca = self.estado_reserva == en_curso or (previo and previo['estado_reserva'] == en_curso)             or self.deleted_at is not None
+        if toca:
+            for vehiculo_id in afectados_v - {None}:
+                sincronizar_estado_vehiculo(vehiculo_id)
+            for conductor_id in afectados_c - {None}:
+                sincronizar_estado_conductor(conductor_id)
+
+
+def _sincronizar(recurso, campo, estado_libre, estado_ocupado):
+    en_servicio = Reserva.objects.filter(**{campo: recurso.pk}, estado_reserva=Reserva.EstadoReserva.EN_CURSO).exists()
+    nuevo = estado_ocupado if en_servicio else estado_libre
+    if recurso.estado != nuevo:
+        recurso.estado = nuevo
+        recurso.save(update_fields=['estado'])
+
+
+def sincronizar_estado_vehiculo(vehiculo_id):
+    vehiculo = Vehiculo.objects.filter(pk=vehiculo_id).first()
+    if vehiculo and vehiculo.estado != Vehiculo.Estado.MANTENIMIENTO:
+        _sincronizar(vehiculo, 'vehiculo_id', Vehiculo.Estado.DISPONIBLE, Vehiculo.Estado.NO_DISPONIBLE)
+
+
+def sincronizar_estado_conductor(conductor_id):
+    conductor = Conductor.objects.filter(pk=conductor_id).first()
+    if conductor:
+        _sincronizar(conductor, 'conductor_id', Conductor.Estado.DISPONIBLE, Conductor.Estado.NO_DISPONIBLE)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Modelo: MensajeContacto
