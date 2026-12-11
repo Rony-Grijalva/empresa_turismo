@@ -19,23 +19,22 @@ const renderLayout = (ruta = '/') =>
   )
 
 describe('Layout (menú del sitio)', () => {
-  it('el menú del celular empieza cerrado', () => {
+  it('en el celular las secciones se ven siempre, sin abrir ningún menú', () => {
     renderLayout()
-    expect(screen.queryByRole('navigation').querySelector('#menu-movil')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute('aria-expanded', 'false')
+    const barra = document.getElementById('menu-movil')
+    expect(barra).not.toBeNull()
+    for (const texto of ['Inicio', 'Nosotros', 'Servicios', 'Flota', 'Clientes', 'Seguimiento', 'Contacto']) {
+      expect(within(barra).getByText(texto)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('link', { name: 'Reservar' })).toHaveAttribute('href', '/reservas')
   })
 
-  it('abre el menú, navega y se cierra solo', async () => {
+  it('tocar una sección navega y la marca como activa', async () => {
     renderLayout()
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
-    const menu = document.getElementById('menu-movil')
-    expect(menu).not.toBeNull()
-    for (const texto of ['Inicio', 'Nosotros', 'Servicios', 'Flota', 'Clientes', 'Seguimiento', 'Contacto', 'Programa tu Servicio']) {
-      expect(within(menu).getByText(texto)).toBeInTheDocument()
-    }
-    await userEvent.click(within(menu).getByText('Flota'))
+    const barra = document.getElementById('menu-movil')
+    await userEvent.click(within(barra).getByText('Flota'))
     expect(screen.getByText('Página flota')).toBeInTheDocument()
-    expect(document.getElementById('menu-movil')).toBeNull()
+    expect(within(document.getElementById('menu-movil')).getByText('Flota').closest('a')).toHaveAttribute('aria-current', 'page')
   })
 
   it('el botón de WhatsApp apunta al número de la empresa', () => {
