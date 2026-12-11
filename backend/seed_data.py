@@ -1,4 +1,4 @@
-"""
+r"""
 seed_data.py — Script de inicialización de datos de prueba via ORM de Django.
 
 Carga servicios, vehículos, conductores y un usuario administrador inicial.

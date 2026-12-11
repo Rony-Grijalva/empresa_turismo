@@ -1,4 +1,4 @@
-"""
+r"""
 seed_reservas.py — Genera reservas de ejemplo para poblar el Dashboard.
 
 Crea reservas a lo largo del mes en curso, con una mezcla de estados
