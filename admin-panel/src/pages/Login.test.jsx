@@ -5,7 +5,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 vi.mock('../services/api', () => ({ default: { post: vi.fn(), get: vi.fn() } }))
 import api from '../services/api'
-import Login, { mensajeLogin } from './Login'
+import Login from './Login'
+import { mensajeLogin } from '../utils/formato'
 
 const renderLogin = () =>
   render(

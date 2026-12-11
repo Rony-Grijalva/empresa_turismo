@@ -41,6 +41,7 @@ const Flota = () => {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carga intencional solo al montar/buscar
   }, []);
 
   const openModal = (item = null) => {
@@ -85,7 +86,6 @@ const Flota = () => {
         ? parseInt(formData.kilometraje_base, 10) 
         : parseInt(formData.kilometraje_actual || 0, 10);
 
-      console.log("Payload a enviar:", payload);
       if (editingItem) {
         await adminService.updateVehiculo(editingItem.id, payload);
       } else {

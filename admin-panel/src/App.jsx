@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Reservas from './pages/Reservas';
-import Flota from './pages/Flota';
-import Usuarios from './pages/Usuarios';
-import Conductores from './pages/Conductores';
-import Mensajes from './pages/Mensajes';
-import Configuracion from './pages/Configuracion';
+// Cada sección se descarga solo cuando se abre: el panel carga más rápido.
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Reservas = lazy(() => import('./pages/Reservas'));
+const Flota = lazy(() => import('./pages/Flota'));
+const Usuarios = lazy(() => import('./pages/Usuarios'));
+const Conductores = lazy(() => import('./pages/Conductores'));
+const Mensajes = lazy(() => import('./pages/Mensajes'));
+const Configuracion = lazy(() => import('./pages/Configuracion'));
+
+const Cargando = () => (
+  <div className="flex items-center justify-center py-20 text-gray-500" role="status">Cargando…</div>
+);
 
 const AdminLayout = ({ children }) => {
   const [sidebarAbierto, setSidebarAbierto] = useState(false);
@@ -55,6 +60,7 @@ function App() {
         {/* Rutas protegidas */}
         <Route path="/*" element={
           <PrivateRoute>
+            <Suspense fallback={<Cargando />}>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/reservas" element={<Reservas />} />
@@ -65,6 +71,7 @@ function App() {
               <Route path="/configuracion" element={<Configuracion />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </PrivateRoute>
         } />
       </Routes>

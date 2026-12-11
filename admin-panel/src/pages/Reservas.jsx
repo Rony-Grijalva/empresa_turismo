@@ -8,7 +8,6 @@ import DataTable from '../components/DataTable';
 import ModalForm from '../components/ModalForm';
 import DetailModal from '../components/DetailModal';
 import { adminService } from '../services/api';
-import api from '../services/api';
 import { aInputFechaLocal, mensajeDeError, estadosPermitidos, validarReservaPanel } from '../utils/formato';
 
 const ETIQUETAS_ESTADO = {
@@ -36,7 +35,6 @@ const Reservas = () => {
   const [selectedItem, setSelectedItem] = useState(null);
 
   // Lookups state
-  const [clientes, setClientes] = useState([]);
   const [servicios, setServicios] = useState([]);
   const [vehiculos, setVehiculos] = useState([]);
   const [conductores, setConductores] = useState([]);
@@ -46,7 +44,6 @@ const Reservas = () => {
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm();
   
   // Observar vehículo, fechas y estado
-  const watchVehiculoId = watch('vehiculo_id');
   const watchInicio = watch('fecha_hora_inicio');
   const watchEstado = watch('estado_reserva');
   const watchFin = watch('fecha_hora_fin');
@@ -74,11 +71,7 @@ const Reservas = () => {
 
   const loadLookups = async () => {
     try {
-      const [cliRes, servRes] = await Promise.all([
-        adminService.getLookupsClientes(),
-        adminService.getLookupsServicios()
-      ]);
-      setClientes(cliRes.data);
+      const servRes = await adminService.getLookupsServicios();
       setServicios(servRes.data);
       await loadDynamicLookups();
     } catch (err) {
@@ -116,6 +109,7 @@ const Reservas = () => {
 
   useEffect(() => {
     loadData(1, debouncedSearchTerm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carga intencional solo al montar/buscar
   }, [debouncedSearchTerm]);
 
   useEffect(() => {
@@ -151,8 +145,6 @@ const Reservas = () => {
         cliente_correo: '',
         cliente_telefono: '',
         servicio_id: '',
-        vehiculo_id: '',
-        conductor_id: '',
         vehiculo_id: '',
         conductor_id: '',
         fecha_hora_inicio: '',
@@ -235,7 +227,7 @@ const Reservas = () => {
         const endDate = new Date(selectedItem?.fecha_hora_fin);
         if (!isNaN(startDate.getTime())) startStr = startDate.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
         if (!isNaN(endDate.getTime())) endStr = endDate.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
-      } catch (_) { /* fechas inválidas, usamos fallback */ }
+      } catch { /* fechas inválidas, usamos fallback */ }
       doc.text(S(`Rango de Servicio: ${startStr} a ${endStr}`), 14, 59);
       
       // Datos del Cliente

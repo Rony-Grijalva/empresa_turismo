@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { Mail, Check, Trash2 } from 'lucide-react';
+import { Mail, Check } from 'lucide-react';
 import DataTable from '../components/DataTable';
 import DetailModal from '../components/DetailModal';
 import { adminService } from '../services/api';
@@ -28,6 +28,7 @@ const Mensajes = () => {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carga intencional solo al montar/buscar
   }, []);
 
   const handleMarkAsRead = async (item) => {

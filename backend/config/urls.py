@@ -15,10 +15,18 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import path
 from .api import api
 
+
+def raiz(request):
+    """Raíz del servidor: la usa Render para comprobar que el servicio está vivo."""
+    return JsonResponse({"servicio": "API Multiservicios Grijalva", "estado": "operacional", "docs": "/api/docs"})
+
+
 urlpatterns = [
+    path('', raiz),
     path('admin/', admin.site.urls),
     path('api/', api.urls),
 ]

@@ -60,3 +60,14 @@ export function validarReservaPanel(datos, vehiculos = []) {
   }
   return null;
 }
+
+// Mensaje claro para cada fallo posible al iniciar sesión en el panel.
+export function mensajeLogin(err) {
+  const status = err?.response?.status;
+  const url = err?.config?.url || '';
+  if (status === 401 && url.includes('token/pair')) return 'Correo o contraseña incorrectos.';
+  if (status === 401) return 'Tu usuario no tiene permisos de administrador.';
+  if (!err?.response) return 'No hay conexión con el servidor. Verifica tu internet o intenta en unos minutos.';
+  if (status >= 500) return 'El servidor tuvo un problema. Intenta nuevamente en unos minutos.';
+  return 'No se pudo iniciar sesión. Intenta nuevamente.';
+}

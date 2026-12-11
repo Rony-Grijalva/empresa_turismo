@@ -1,3 +1,4 @@
+from ninja.responses import Status
 from ninja import Router, Query
 from ninja.pagination import paginate
 from config.permisos import SoloAdministradores
@@ -45,7 +46,7 @@ def crear_usuario(request, payload: UsuarioInSchema):
     except IntegrityError:
         raise HttpError(400, "El correo electrónico o username ya están registrados.")
         
-    return 201, usuario
+    return Status(201, usuario)
 
 @usuarios_admin_router.get("/{usuario_id}/", tags=["Admin", "Usuarios"], response={200: UsuarioOutSchema})
 def obtener_usuario(request, usuario_id: UUID):
@@ -77,7 +78,7 @@ def actualizar_usuario(request, usuario_id: UUID, payload: UsuarioInSchema):
     except IntegrityError:
         raise HttpError(400, "El correo electrónico o username ya están registrados por otro usuario.")
         
-    return 200, usuario
+    return Status(200, usuario)
 
 @usuarios_admin_router.delete("/{usuario_id}/", tags=["Admin", "Usuarios"])
 def eliminar_usuario(request, usuario_id: UUID):

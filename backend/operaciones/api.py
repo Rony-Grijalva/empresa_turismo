@@ -1,3 +1,4 @@
+from ninja.responses import Status
 from ninja import Router
 from ninja.errors import HttpError
 from django.shortcuts import get_object_or_404
@@ -67,7 +68,7 @@ def crear_reserva(request, payload: ReservaCreateSchema):
     # esté lento o inaccesible (evita que el worker se cuelgue y devuelva 500).
     threading.Thread(target=_enviar_correo_confirmacion, args=(reserva, servicio), daemon=True).start()
 
-    return 201, reserva
+    return Status(201, reserva)
 
 
 def _enviar_correo_confirmacion(reserva, servicio):
@@ -101,8 +102,8 @@ def seguimiento_reserva(request, codigo: str):
             codigo_reserva__iexact=codigo.strip()
         )
     except Reserva.DoesNotExist:
-        return 404, {"detail": "No se encontró ninguna reserva con ese código."}
-    return 200, reserva
+        return Status(404, {"detail": "No se encontró ninguna reserva con ese código."})
+    return Status(200, reserva)
 
 @router.post("/contacto/", response={200: dict})
 def recibir_contacto(request, payload: MensajeContactoIn):

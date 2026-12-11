@@ -1,5 +1,5 @@
-from ninja import Schema, ModelSchema, FilterSchema
-from typing import Optional, List
+from ninja import Schema, ModelSchema, FilterSchema, FilterLookup
+from typing import Annotated, Optional, List
 from datetime import date, time, datetime
 from pydantic import Field
 from decimal import Decimal
@@ -34,7 +34,7 @@ class ReservaOutSchema(ModelSchema):
     class Meta:
         model = Reserva
         fields = [
-            'id', 'codigo_reserva', 'cliente_nombre', 'cliente_correo', 'cliente_telefono', 'fecha_hora_inicio', 'fecha_hora_fin', 
+            'id', 'codigo_reserva', 'fecha_hora_inicio', 'fecha_hora_fin', 
             'cantidad_pasajeros', 'origen', 'destino', 'tarifa_final', 
             'estado_reserva', 'estado_pago', 'metodo_pago_registro', 
             'notas', 'created_at'
@@ -148,14 +148,14 @@ class ReservaInSchema(Schema):
 
 
 class ServicioFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q='nombre__icontains')
+    q: Annotated[Optional[str], FilterLookup('nombre__icontains')] = None
     activo: Optional[bool] = None
 
 class VehiculoInSchema(ModelSchema):
     kilometraje_base: int = 0
     class Meta:
         model = Vehiculo
-        fields = ['placa', 'marca', 'modelo', 'capacidad', 'anio', 'estado', 'tipo_vehiculo', 'capacidad_carga', 'kilometraje_actual', 'kilometraje_base', 'frecuencia_mantenimiento_km', 'detalles']
+        fields = ['placa', 'marca', 'modelo', 'capacidad', 'anio', 'estado', 'tipo_vehiculo', 'capacidad_carga', 'kilometraje_actual', 'frecuencia_mantenimiento_km', 'detalles']
 
 class VehiculoOutSchema(ModelSchema):
     requiere_mantenimiento: bool = False
@@ -163,7 +163,7 @@ class VehiculoOutSchema(ModelSchema):
     ultimo_rendimiento: Optional[float] = None
     class Meta:
         model = Vehiculo
-        fields = ['id', 'placa', 'marca', 'modelo', 'capacidad', 'anio', 'estado', 'tipo_vehiculo', 'capacidad_carga', 'kilometraje_actual', 'kilometraje_base', 'frecuencia_mantenimiento_km', 'detalles', 'created_at']
+        fields = ['id', 'placa', 'marca', 'modelo', 'capacidad', 'anio', 'estado', 'tipo_vehiculo', 'capacidad_carga', 'kilometraje_actual', 'frecuencia_mantenimiento_km', 'detalles', 'created_at']
     @staticmethod
     def resolve_requiere_mantenimiento(obj):
         return False
@@ -175,7 +175,7 @@ class VehiculoOutSchema(ModelSchema):
         return obj.ultimo_rendimiento
 
 class VehiculoFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q='placa__icontains')
+    q: Annotated[Optional[str], FilterLookup('placa__icontains')] = None
     estado: Optional[str] = None
 
 class ConductorInSchema(ModelSchema):
@@ -189,7 +189,7 @@ class ConductorOutSchema(ModelSchema):
         fields = ['id', 'nombre', 'licencia', 'telefono', 'estado', 'created_at']
 
 class ConductorFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q='nombre__icontains')
+    q: Annotated[Optional[str], FilterLookup('nombre__icontains')] = None
     estado: Optional[str] = None
 
 class BulkIdsSchema(Schema):
@@ -206,8 +206,8 @@ class MantenimientoInSchema(Schema):
     descripcion: str
 
 class ReservaFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q=['codigo_reserva__icontains', 'cliente_nombre__icontains', 'cliente_correo__icontains'])
-    estado: Optional[str] = Field(None, q='estado_reserva')
+    q: Annotated[Optional[str], FilterLookup(['codigo_reserva__icontains', 'cliente_nombre__icontains', 'cliente_correo__icontains'])] = None
+    estado: Annotated[Optional[str], FilterLookup('estado_reserva')] = None
 
 class ServicioOutSchema(ModelSchema):
     class Meta:
@@ -225,7 +225,7 @@ class MensajeContactoOutSchema(ModelSchema):
         fields = ['id', 'nombre', 'email', 'telefono', 'asunto', 'mensaje', 'leido', 'fecha_creacion']
 
 class MensajeContactoFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q='nombre__icontains')
+    q: Annotated[Optional[str], FilterLookup('nombre__icontains')] = None
     leido: Optional[bool] = None
 
 class MensajeLeidoUpdateSchema(Schema):
@@ -272,4 +272,4 @@ class PlanificacionViajeOutSchema(ModelSchema):
     class Meta:
         from operaciones.models import PlanificacionViaje
         model = PlanificacionViaje
-        fields = ['id', 'vehiculo', 'fecha_planificacion', 'kilometraje_inicial', 'kilometraje_final', 'precio_galon', 'distancia', 'litros_estimados', 'costo_estimado']
+        fields = ['id', 'fecha_planificacion', 'kilometraje_inicial', 'kilometraje_final', 'precio_galon', 'distancia', 'litros_estimados', 'costo_estimado']

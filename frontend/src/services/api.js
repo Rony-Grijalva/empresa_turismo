@@ -6,7 +6,6 @@ let baseURL = import.meta.env.PROD
   ? 'https://empresa-turismo.onrender.com/api/operaciones/'
   : (import.meta.env.VITE_API_URL || 'http://localhost:8000/api/operaciones/');
 
-console.log('URL de destino (Frontend):', baseURL);
 
 // Instancia configurada para apuntar al backend Django Ninja
 const api = axios.create({
@@ -17,11 +16,14 @@ const api = axios.create({
   }
 });
 
-// Interceptor para debugging (opcional)
+// Solo se registran en consola los fallos reales (sin conexión o error del servidor);
+// un 4xx como "código no encontrado" es una respuesta normal que la página ya muestra.
 api.interceptors.response.use(
   response => response,
   error => {
-    console.error('API Error:', error.response?.data || error.message);
+    if (!error.response || error.response.status >= 500) {
+      console.error('API Error:', error.response?.data || error.message);
+    }
     return Promise.reject(error);
   }
 );

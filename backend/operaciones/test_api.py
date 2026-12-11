@@ -186,3 +186,10 @@ def test_contacto_rechaza_datos_invalidos(publico, db, cambio):
     datos.update(cambio)
     assert publico.post("/operaciones/contacto/", datos).status_code == 400
     assert MensajeContacto.objects.count() == 0
+
+
+def test_raiz_del_servidor_responde_ok(client):
+    """Render comprueba la raíz del servicio: debe responder 200, no 404."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.json()["estado"] == "operacional"

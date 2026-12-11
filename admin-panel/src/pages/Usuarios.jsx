@@ -30,6 +30,7 @@ const Usuarios = () => {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carga intencional solo al montar/buscar
   }, []);
 
   const openModal = (item = null) => {

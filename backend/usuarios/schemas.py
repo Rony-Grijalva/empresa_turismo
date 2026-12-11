@@ -1,6 +1,5 @@
-from ninja import ModelSchema, FilterSchema, Schema
-from typing import Optional, List
-from pydantic import Field
+from ninja import ModelSchema, FilterSchema, FilterLookup, Schema
+from typing import Annotated, Optional, List
 from uuid import UUID
 from django.contrib.auth import get_user_model
 
@@ -19,7 +18,7 @@ class UsuarioOutSchema(ModelSchema):
         fields = ['id', 'username', 'email', 'nombre_completo', 'telefono', 'rol', 'is_active', 'created_at']
 
 class UsuarioFilterSchema(FilterSchema):
-    q: Optional[str] = Field(None, q=['nombre_completo__icontains', 'email__icontains', 'username__icontains'])
+    q: Annotated[Optional[str], FilterLookup(['nombre_completo__icontains', 'email__icontains', 'username__icontains'])] = None
     rol: Optional[str] = None
     is_active: Optional[bool] = None
 

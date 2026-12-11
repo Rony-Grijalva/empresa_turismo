@@ -1,3 +1,4 @@
+from ninja.responses import Status
 from ninja import Router, Query
 from ninja.pagination import paginate
 from config.permisos import SoloAdministradores
@@ -192,7 +193,7 @@ def admin_crear_reserva(request, payload: ReservaInSchema):
         datos = _datos_validados(payload)
         # Mismo formato de código que la web pública (MG-AAAA-NNNN).
         reserva = reglas.crear_con_codigo(cliente=request.user, **datos)
-    return 201, reserva
+    return Status(201, reserva)
 
 @admin_router.get("/calendario/", tags=["Admin", "Calendario"])
 def admin_calendario_flota(request):
@@ -233,7 +234,7 @@ def admin_actualizar_estado_reserva(request, reserva_id: UUID, payload: ReservaE
 
         reserva.estado_reserva = nuevo
         reserva.save(update_fields=['estado_reserva', 'updated_at'])
-    return 200, reserva
+    return Status(200, reserva)
 
 @admin_router.put("/reservas/{reserva_id}/", tags=["Admin", "Reservas"], response={200: ReservaOutSchema})
 def admin_actualizar_reserva(request, reserva_id: UUID, payload: ReservaInSchema):
@@ -245,7 +246,7 @@ def admin_actualizar_reserva(request, reserva_id: UUID, payload: ReservaInSchema
         if datos['estado_reserva'] == Reserva.EstadoReserva.COMPLETADA:
             _registrar_kilometraje(reserva.vehiculo, payload.kilometraje_final)
         reserva.save()
-    return 200, reserva
+    return Status(200, reserva)
 
 
 @admin_router.delete("/reservas/{reserva_id}/", tags=["Admin", "Reservas"])
@@ -274,7 +275,7 @@ def asignar_ruta(request, payload: AsignarRutaSchema):
         reserva.conductor = conductor
         reserva.estado_reserva = Reserva.EstadoReserva.CONFIRMADA
         reserva.save()
-    return 200, reserva
+    return Status(200, reserva)
 
 @admin_router.post("/rutas/calcular-combustible/", tags=["Admin", "Rutas"], response={200: CalculoCombustibleOutSchema})
 def calcular_combustible_endpoint(request, payload: CalculoCombustibleInSchema):
@@ -284,7 +285,7 @@ def calcular_combustible_endpoint(request, payload: CalculoCombustibleInSchema):
         consumo_vehiculo_km_por_litro=payload.consumo_vehiculo_km_por_litro,
         precio_combustible_por_litro=payload.precio_combustible_por_litro
     )
-    return 200, {"costo_estimado": costo}
+    return Status(200, {"costo_estimado": costo})
 
 # ==========================================
 # MANTENIMIENTOS
@@ -303,7 +304,7 @@ def registrar_mantenimiento(request, payload: MantenimientoInSchema):
         vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual, mantenimiento.kilometraje_realizado)
         vehiculo.kilometraje_base = mantenimiento.kilometraje_realizado
         vehiculo.save()
-    return 201, {"success": True, "id": str(mantenimiento.id)}
+    return Status(201, {"success": True, "id": str(mantenimiento.id)})
 
 # ==========================================
 # REGISTRO DE COMBUSTIBLE
@@ -328,7 +329,7 @@ def listar_combustible(request, vehiculo_id: UUID = None, fecha_inicio: str = No
 def crear_combustible(request, payload: RegistroCombustibleInSchema):
     from operaciones.models import RegistroCombustible
     registro = RegistroCombustible.objects.create(**payload.dict())
-    return 201, registro
+    return Status(201, registro)
 
 @admin_router.delete("/reservas/bulk/delete/", tags=["Admin", "Reservas", "Bulk"])
 def bulk_delete_reservas(request, payload: BulkIdsSchema):
@@ -349,7 +350,7 @@ def listar_vehiculos(request, filters: VehiculoFilterSchema = Query(...)):
 @admin_router.post("/vehiculos/", tags=["Admin", "Vehículos"], response={201: VehiculoOutSchema})
 def crear_vehiculo(request, payload: VehiculoInSchema):
     vehiculo = Vehiculo.objects.create(**payload.dict())
-    return 201, vehiculo
+    return Status(201, vehiculo)
 
 @admin_router.get("/vehiculos/{vehiculo_id}/", tags=["Admin", "Vehículos"], response={200: VehiculoOutSchema})
 def obtener_vehiculo(request, vehiculo_id: UUID):
@@ -362,7 +363,7 @@ def actualizar_vehiculo(request, vehiculo_id: UUID, payload: VehiculoInSchema):
         setattr(vehiculo, attr, value)
     vehiculo.kilometraje_base = payload.kilometraje_base
     vehiculo.save()
-    return 200, vehiculo
+    return Status(200, vehiculo)
 
 @admin_router.delete("/vehiculos/{vehiculo_id}/", tags=["Admin", "Vehículos"])
 def eliminar_vehiculo(request, vehiculo_id: UUID):
@@ -390,7 +391,7 @@ def listar_conductores(request, filters: ConductorFilterSchema = Query(...)):
 @admin_router.post("/conductores/", tags=["Admin", "Conductores"], response={201: ConductorOutSchema})
 def crear_conductor(request, payload: ConductorInSchema):
     conductor = Conductor.objects.create(**payload.dict())
-    return 201, conductor
+    return Status(201, conductor)
 
 @admin_router.get("/conductores/{conductor_id}/", tags=["Admin", "Conductores"], response={200: ConductorOutSchema})
 def obtener_conductor(request, conductor_id: UUID):
@@ -402,7 +403,7 @@ def actualizar_conductor(request, conductor_id: UUID, payload: ConductorInSchema
     for attr, value in payload.dict().items():
         setattr(conductor, attr, value)
     conductor.save()
-    return 200, conductor
+    return Status(200, conductor)
 
 @admin_router.delete("/conductores/{conductor_id}/", tags=["Admin", "Conductores"])
 def eliminar_conductor(request, conductor_id: UUID):
@@ -430,7 +431,7 @@ def listar_servicios_admin(request, filters: ServicioFilterSchema = Query(...)):
 @admin_router.post("/servicios/", tags=["Admin", "Servicios"], response={201: ServicioOutSchema})
 def crear_servicio(request, payload: ServicioInSchema):
     servicio = Servicio.objects.create(**payload.dict())
-    return 201, servicio
+    return Status(201, servicio)
 
 @admin_router.get("/servicios/{servicio_id}/", tags=["Admin", "Servicios"], response={200: ServicioOutSchema})
 def obtener_servicio(request, servicio_id: UUID):
@@ -442,7 +443,7 @@ def actualizar_servicio(request, servicio_id: UUID, payload: ServicioInSchema):
     for attr, value in payload.dict().items():
         setattr(servicio, attr, value)
     servicio.save()
-    return 200, servicio
+    return Status(200, servicio)
 
 @admin_router.delete("/servicios/{servicio_id}/", tags=["Admin", "Servicios"])
 def eliminar_servicio(request, servicio_id: UUID):
@@ -476,7 +477,7 @@ def actualizar_estado_mensaje(request, mensaje_id: int, payload: MensajeLeidoUpd
     mensaje = get_object_or_404(MensajeContacto, id=mensaje_id)
     mensaje.leido = payload.leido
     mensaje.save()
-    return 200, mensaje
+    return Status(200, mensaje)
 
 @admin_router.delete("/mensajes/{mensaje_id}/", tags=["Admin", "Mensajes"])
 def eliminar_mensaje(request, mensaje_id: int):
@@ -569,4 +570,4 @@ def listar_planificaciones(request, vehiculo_id: UUID = None):
 def crear_planificacion(request, payload: PlanificacionViajeInSchema):
     from operaciones.models import PlanificacionViaje
     plan = PlanificacionViaje.objects.create(**payload.dict())
-    return 201, plan
+    return Status(201, plan)

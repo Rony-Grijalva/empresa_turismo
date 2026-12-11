@@ -4,7 +4,6 @@ import axios from 'axios';
 // se usa el respaldo hacia el backend de Render.
 let baseURL = import.meta.env.VITE_API_URL || 'https://empresa-turismo.onrender.com/api';
 
-console.log('URL de destino (Admin):', baseURL);
 
 const api = axios.create({
   baseURL: baseURL,
