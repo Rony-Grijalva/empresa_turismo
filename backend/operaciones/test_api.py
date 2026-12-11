@@ -193,3 +193,9 @@ def test_raiz_del_servidor_responde_ok(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert resp.json()["estado"] == "operacional"
+
+
+def test_raiz_head_sin_cuerpo(client):
+    resp = client.head("/")
+    assert resp.status_code == 200
+    assert resp.content == b""
